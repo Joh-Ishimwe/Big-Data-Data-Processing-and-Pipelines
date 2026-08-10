@@ -1,0 +1,26 @@
+event_id,user_id,session_id,event_type,product_id,category,price,quantity,country,device,event_timestamp
+df473ff6-a737-444f-bd93-63505eb0462e,103,sess_1482,view,P00053,toys,655.84,1,BR,mobile,2026-08-10 08:03:43
+88e32538-3c36-44aa-a56a-58879645c3e9,159,sess_1114,add_to_cart,P00091,sports,319.72,1,BR,mobile,2026-08-10 08:03:48
+8ec79f55-0c51-43a8-bdda-b289433d76f8,474,sess_1453,search,P00107,clothing,186.93,1,BR,mobile,2026-08-10 08:02:18
+0b9cc490-63cd-42a2-b928-b8c7df23e424,239,sess_255,search,P00093,clothing,693.96,1,GB,desktop,2026-08-10 08:03:03
+6dc5dfad-b34d-4574-a22c-e7093f9a5100,291,sess_439,purchase,P00116,beauty,293.94,999999,ZA,mobile,2026-08-10 08:03:33
+153294fa-753f-49cf-886c-f607aba33d3f,433,sess_1036,add_to_cart,P00041,beauty,873.98,1,FR,mobile,2026-08-10 08:03:43
+70844061-ac75-4962-b620-d248fdc6229d,238,sess_749,add_to_cart,P00018,home,702.65,1,GB,desktop,2026-08-10 08:03:48
+812911e3-c5b0-4f4b-887e-704cc377cc69,172,sess_1452,add_to_cart,P00092,grocery,236.84,1,NG,tablet,2026-08-10 08:03:33
+afea7767-161e-4661-bd56-6de503fc1397,298,sess_1407,remove_from_cart,P00009,books,299.63,1,NG,mobile,2026-08-10 08:03:48
+f7d006f1-01fa-4369-84d9-0efe51cab968,42,sess_401,view,P00103,toys,213.26,1,ZA,tablet,2026-08-10 08:03:48
+44e8e908-9d01-44a2-833c-97a06cc90df0,340,sess_850,view,P00026,books,472.04,1,US,desktop,2026-08-10 08:03:03
+5bbd0ef1-0c78-4cd0-b65a-8e4ebc99896c,254,sess_448,view,P00115,home,658.58,1,DE,mobile,2026-08-10 08:03:48
+f780f8b3-fd18-4721-b440-ffe502cc0b60,297,sess_1389,view,P00070,beauty,320.11,1,KE,mobile,2026-08-10 08:03:48
+5c3563c7-472b-49ce-832d-9795db598303,465,sess_1301,view,P00079,books,850.75,1,BR,mobile,2026-08-10 08:03:48
+98921b9e-8951-4789-8cb3-16e4a8ca08ee,45,sess_257,view,P00080,books,659.05,1,FR,tablet,2026-08-10 08:03:48
+2c881aa3-c8db-40ff-af28-82a04a37adef,287,sess_369,add_to_cart,P00070,sports,28.61,1,RW,mobile,2026-08-10 08:03:48
+5fe92695-ed83-44ff-8eb5-5be463e23b0e,297,sess_426,view,P00083,home,94.76,1,IN,mobile,2026-08-10 08:03:48
+8a4ab8fb-cca6-4826-96a8-2c15e6709e6d,428,sess_1467,view,P00104,home,409.31,1,DE,tablet,2026-08-10 08:02:18
+96ad9576-1388-4bd8-8d4f-e63f7ba068e5,452,sess_430,remove_from_cart,P00021,toys,535.55,1,DE,mobile,2026-08-10 08:03:48
+258be0ad-3075-49bf-8400-f6cf892f388c,172,sess_1382,view,P00001,home,618.43,1,BR,desktop,2026-08-10 08:03:48
+09b3f6d2-92b7-428c-b5f6-2b76022a4804,281,sess_103,view,P00056,sports,548.24,1,RW,tablet,2026-08-10 08:02:18
+70f184fc-1a1e-47ae-a483-350fe15cc117,342,sess_323,search,P00029,books,844.41,1,DE,mobile,2026-08-10 08:03:43
+f0662392-a352-4de2-82b8-b8bc8dee418d,158,sess_517,view,P00064,clothing,24.22,1,GB,desktop,2026-08-10 08:03:33
+6c94ca8b-2e5b-434c-b484-20ac9ea8adf7,20,sess_250,search,P00016,sports,552.54,1,DE,tablet,2026-08-10 08:03:48
+ddc59143-09b0-4295-873c-62e696c46afe,458,sess_54,view,P00104,toys,87.1,1,ZA,mobile,2026-08-10 08:03:03
