@@ -1,0 +1,25 @@
+.env
+*.pem
+
+# Generated data and streaming state
+data/raw/incoming/*
+data/raw/archive/*
+data/raw/quarantine/*
+data/checkpoints/*
+!data/**/.gitkeep
+!data/samples/*
+
+logs/*
+!logs/.gitkeep
+
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+spark-warehouse/
+metastore_db/
+derby.log
+jars/*.jar
