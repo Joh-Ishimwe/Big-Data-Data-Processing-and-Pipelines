@@ -29,7 +29,7 @@ def existing_ids(spark, staging_path: str) -> List[int]:
 
 
 def run(cfg: Dict[str, Any], movie_ids: List[int] | None = None) -> Dict[str, Any]:
-    movie_ids = movie_ids or MOVIE_IDS
+    movie_ids = MOVIE_IDS if movie_ids is None else movie_ids
     metrics = RunMetrics(run_id=new_run_id())
     spark = build_spark(cfg)
     staging_path = f"{resolve_path(cfg, 'staging')}/movies"
