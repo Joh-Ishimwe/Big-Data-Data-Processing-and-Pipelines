@@ -46,6 +46,9 @@ python scripts/run_pipeline.py --env dev --mode incremental
 python scripts/fetch_sample.py                           # refresh data/samples/
 ```
 
+Incremental mode only fetches movie IDs that are missing from staging, and it
+returns cleanly when there is nothing new to process.
+
 ## Test it
 
 ```bash
