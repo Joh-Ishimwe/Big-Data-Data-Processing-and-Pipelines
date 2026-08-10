@@ -1,0 +1,40 @@
+# Local PostgreSQL for the pipeline.
+#   docker compose up -d postgres
+#   docker compose logs -f postgres
+#   docker compose down            (keeps data)
+#   docker compose down -v         (deletes data)
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ecommerce_postgres
+    environment:
+      POSTGRES_DB: ecommerce
+      POSTGRES_USER: pipeline_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_in_real_life}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Anything in this folder runs automatically the first time the container
+      # starts with an empty data volume -- so the schema is created for you.
+      - ./sql/postgres_setup.sql:/docker-entrypoint-initdb.d/01_setup.sql:ro
+    healthcheck:
+      # Nothing should try to connect until this passes.
+      test: ["CMD-SHELL", "pg_isready -U pipeline_user -d ecommerce"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Optional web UI for browsing the tables: http://localhost:8080
+  adminer:
+    image: adminer:latest
+    container_name: ecommerce_adminer
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:

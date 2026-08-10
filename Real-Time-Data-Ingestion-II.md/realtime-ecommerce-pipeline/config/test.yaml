@@ -1,0 +1,48 @@
+env: test
+
+generator:
+  output_dir: "data/raw/incoming"
+  events_per_file: 200        # rows written per CSV
+  interval_seconds: 5         # how often a new CSV appears
+  num_users: 500
+  num_products: 120
+  # Fraction of rows deliberately corrupted, so the pipeline's quarantine path
+  # is exercised instead of being theoretical. Set to 0 for clean data.
+  dirty_rate: 0.05
+
+spark:
+  app_name: "ecommerce-streaming-test"
+  master: "local[*]"
+  shuffle_partitions: 8
+  log_level: "WARN"
+  # Downloaded automatically on first run; needs internet once.
+  jdbc_package: "org.postgresql:postgresql:42.7.3"
+
+stream:
+  input_dir: "data/raw/incoming"
+  archive_dir: "data/raw/archive"
+  quarantine_dir: "data/raw/quarantine"
+  checkpoint_dir: "data/checkpoints"
+  # Cap files per micro-batch: stops a 10,000-file backlog becoming one
+  # enormous batch that runs out of memory.
+  max_files_per_trigger: 5
+  trigger_interval: "10 seconds"
+  # How late an event may arrive and still be counted in its window.
+  watermark_delay: "2 minutes"
+  window_duration: "1 minute"
+
+postgres:
+  schema: "ecommerce"
+  events_table: "user_events"
+  agg_table: "event_counts_by_minute"
+  runs_table: "pipeline_runs"
+  batch_size: 1000            # rows per JDBC round trip
+  max_retries: 3
+  backoff_base: 1.0
+  backoff_max: 20.0
+  connect_timeout: 10
+
+logging:
+  level: "INFO"
+  file: "logs/test.log"
+  json: true

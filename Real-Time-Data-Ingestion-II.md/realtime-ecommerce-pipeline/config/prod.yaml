@@ -1,0 +1,42 @@
+env: prod
+
+generator:
+  output_dir: "data/raw/incoming"
+  events_per_file: 5000
+  interval_seconds: 1
+  num_users: 100000
+  num_products: 5000
+  dirty_rate: 0.0
+
+spark:
+  app_name: "ecommerce-streaming-prod"
+  master: "yarn"
+  shuffle_partitions: 200
+  log_level: "ERROR"
+  jdbc_package: "org.postgresql:postgresql:42.7.3"
+
+stream:
+  input_dir: "s3a://my-bucket/events/incoming"
+  archive_dir: "s3a://my-bucket/events/archive"
+  quarantine_dir: "s3a://my-bucket/events/quarantine"
+  checkpoint_dir: "s3a://my-bucket/events/checkpoints"
+  max_files_per_trigger: 50
+  trigger_interval: "30 seconds"
+  watermark_delay: "10 minutes"
+  window_duration: "1 minute"
+
+postgres:
+  schema: "ecommerce"
+  events_table: "user_events"
+  agg_table: "event_counts_by_minute"
+  runs_table: "pipeline_runs"
+  batch_size: 5000
+  max_retries: 5
+  backoff_base: 1.0
+  backoff_max: 60.0
+  connect_timeout: 10
+
+logging:
+  level: "INFO"
+  file: "logs/pipeline.log"
+  json: true
