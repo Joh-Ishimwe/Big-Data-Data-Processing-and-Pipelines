@@ -1,0 +1,32 @@
+PostgreSQL Connection Details
+=============================
+
+These are the DEFAULT LOCAL DEVELOPMENT values, matching docker-compose.yml.
+Real credentials live in .env and are never committed to git.
+
+Host:      localhost
+Port:      5432
+Database:  ecommerce
+Schema:    ecommerce
+User:      pipeline_user
+Password:  change_me_in_real_life        <-- set via POSTGRES_PASSWORD in .env
+
+JDBC URL:  jdbc:postgresql://localhost:5432/ecommerce
+Driver:    org.postgresql.Driver
+Maven coordinate for Spark: org.postgresql:postgresql:42.7.3
+
+Quick connection test:
+    psql -h localhost -p 5432 -U pipeline_user -d ecommerce
+    docker compose exec postgres psql -U pipeline_user -d ecommerce
+
+Tables created by sql/postgres_setup.sql:
+    ecommerce.user_events            - one row per raw event (idempotent on event_id)
+    ecommerce.event_counts_by_minute - windowed aggregate, upserted per window
+    ecommerce.pipeline_runs          - one row per streaming run, for monitoring
+
+SECURITY NOTE
+-------------
+The password above is a placeholder for a local sandbox only. In any shared or
+production environment: use a secrets manager, give the pipeline user only the
+grants it needs (INSERT/UPDATE/SELECT on the two data tables, nothing else),
+and require TLS (sslmode=require).
