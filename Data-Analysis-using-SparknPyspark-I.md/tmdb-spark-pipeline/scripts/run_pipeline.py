@@ -1,0 +1,51 @@
+#!/usr/bin/env python
+"""Command line entry point.
+
+    python scripts/run_pipeline.py --env dev
+    python scripts/run_pipeline.py --env dev --skip-ingest   # reuse raw data
+    python scripts/run_pipeline.py --env dev --mode incremental
+
+Exit code 0 = success, 1 = failure. Schedulers (cron, Airflow) read that code
+to decide whether to alert, so never swallow an error silently.
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from src.monitoring.logging import get_logger, setup_logging  # noqa: E402
+from src.pipelines import daily_pipeline, incremental_pipeline  # noqa: E402
+from src.utils.config import load_config  # noqa: E402
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Run the TMDB pipeline")
+    parser.add_argument("--env", default=None, help="dev | test | prod")
+    parser.add_argument("--mode", default="daily", choices=["daily", "incremental"])
+    parser.add_argument("--skip-ingest", action="store_true",
+                        help="Reuse the latest raw file instead of calling the API")
+    args = parser.parse_args()
+
+    cfg = load_config(args.env)
+    setup_logging(level=cfg["logging"]["level"],
+                  log_file=cfg["logging"]["file"],
+                  as_json=cfg["logging"]["json"])
+    log = get_logger("run_pipeline")
+
+    try:
+        if args.mode == "daily":
+            result = daily_pipeline.run(cfg, skip_ingest=args.skip_ingest)
+        else:
+            result = incremental_pipeline.run(cfg)
+        log.info("Run summary", extra={"context": result})
+        return 0
+    except Exception:  # noqa: BLE001
+        log.error("Run aborted", exc_info=True)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

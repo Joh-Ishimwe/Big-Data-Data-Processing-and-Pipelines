@@ -1,0 +1,77 @@
+# TMDB Movie Analysis Pipeline (PySpark)
+
+An end-to-end data pipeline that pulls movie data from the TMDB API, cleans it
+with PySpark, computes business KPIs, and produces charts and CSV reports.
+
+## What this project demonstrates
+
+| Concern | Where it lives |
+|---|---|
+| API extraction with retries, timeouts, dead-letter handling | `src/ingestion/` |
+| Cleaning, typing, flattening nested JSON | `src/transformations/cleaning.py` |
+| Data quality gates | `src/transformations/validation.py` |
+| KPIs, rankings, searches, aggregations | `src/transformations/business_rules.py` |
+| Storage layers (raw / staging / processed) | `src/storage/` |
+| Orchestration | `src/pipelines/` |
+| Structured logging + run metrics | `src/monitoring/` |
+| Charts | `src/visualization/plots.py` |
+| Tests | `tests/` |
+
+## Architecture in one line
+
+```
+TMDB API -> data/raw (untouched JSON) -> data/staging (clean parquet) -> data/processed (KPI reports) -> docs/figures (charts)
+```
+
+Each layer is written to disk before the next one starts, so any stage can be
+re-run without repeating the ones before it.
+
+## Setup
+
+```bash
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+
+cp .env.example .env      # then paste your TMDB token into .env
+```
+
+You need Java 8/11/17 installed for Spark. Check with `java -version`.
+
+## Run it
+
+```bash
+python scripts/run_pipeline.py --env dev                 # full run
+python scripts/run_pipeline.py --env dev --skip-ingest   # reuse raw data, no API calls
+python scripts/run_pipeline.py --env dev --mode incremental
+python scripts/fetch_sample.py                           # refresh data/samples/
+```
+
+## Test it
+
+```bash
+pytest -q
+```
+
+Tests run entirely offline: cleaning and KPI tests use `data/samples/`, and the
+API tests fake the HTTP layer.
+
+## Outputs
+
+- `data/staging/movies/` — cleaned parquet table (22 columns, one row per film)
+- `data/processed/rankings/*` — the ten best/worst tables
+- `data/processed/{franchise_vs_standalone,top_franchises,top_directors,roi_by_genre,yearly_box_office}/`
+- `docs/figures/*.png` — the five required charts
+- `logs/pipeline.log`, `logs/metrics_<run_id>.json` — what happened and how long it took
+
+## Docs
+
+- `docs/architecture.md` — why the layers are shaped this way
+- `docs/pipeline_design.md` — stage-by-stage walkthrough and failure handling
+- `docs/data_dictionary.md` — every column, its type, and its meaning
+- `docs/report_template.md` — skeleton for the final written report
+
+## Notes / known limitations
+
+- `coalesce(1)` on writes is fine at this data size and must be removed at scale.
+- `data/processed` is fully overwritten each run — no history is kept yet.
+- TMDB rate limits are handled by backoff, not by a token bucket.

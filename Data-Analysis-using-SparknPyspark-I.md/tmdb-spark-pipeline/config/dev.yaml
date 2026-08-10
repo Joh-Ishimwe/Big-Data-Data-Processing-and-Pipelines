@@ -1,0 +1,29 @@
+# Development settings. Small data, verbose logs, everything local.
+env: dev
+
+api:
+  base_url: "https://api.themoviedb.org/3"
+  # Seconds to wait for the server. (connect_timeout, read_timeout)
+  connect_timeout: 5
+  read_timeout: 15
+  max_retries: 4          # how many times to retry a TRANSIENT failure
+  backoff_base: 1.0       # first wait = 1s, then 2s, 4s, 8s ...
+  backoff_max: 30.0       # never wait longer than this between tries
+  rate_limit_sleep: 0.25  # polite pause between successful calls
+
+spark:
+  app_name: "tmdb-dev"
+  master: "local[*]"      # run Spark on this machine, all CPU cores
+  shuffle_partitions: 8   # low number = right for tiny local data
+  log_level: "WARN"
+
+paths:
+  raw: "data/raw"
+  staging: "data/staging"
+  processed: "data/processed"
+  figures: "docs/figures"
+
+logging:
+  level: "DEBUG"
+  file: "logs/pipeline.log"
+  json: true

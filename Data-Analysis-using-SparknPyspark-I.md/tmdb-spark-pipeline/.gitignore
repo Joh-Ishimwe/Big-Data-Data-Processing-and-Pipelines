@@ -1,0 +1,33 @@
+# Secrets
+.env
+*.pem
+
+# Data (never commit real data; samples/ is the exception)
+data/raw/*
+data/staging/*
+data/processed/*
+!data/**/.gitkeep
+!data/samples/*
+
+# Logs
+logs/*
+!logs/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+# Spark
+spark-warehouse/
+metastore_db/
+derby.log
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

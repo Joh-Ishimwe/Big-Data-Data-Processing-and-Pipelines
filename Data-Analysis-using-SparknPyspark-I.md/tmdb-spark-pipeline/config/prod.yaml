@@ -1,0 +1,28 @@
+# Production settings. Fewer retries hidden, stricter logging, bigger cluster.
+env: prod
+
+api:
+  base_url: "https://api.themoviedb.org/3"
+  connect_timeout: 5
+  read_timeout: 20
+  max_retries: 5
+  backoff_base: 1.0
+  backoff_max: 60.0
+  rate_limit_sleep: 0.1
+
+spark:
+  app_name: "tmdb-prod"
+  master: "yarn"          # or k8s://... — set by whoever runs the cluster
+  shuffle_partitions: 200
+  log_level: "ERROR"
+
+paths:
+  raw: "s3a://my-bucket/tmdb/raw"
+  staging: "s3a://my-bucket/tmdb/staging"
+  processed: "s3a://my-bucket/tmdb/processed"
+  figures: "docs/figures"
+
+logging:
+  level: "INFO"
+  file: "logs/pipeline.log"
+  json: true

@@ -1,0 +1,13 @@
+# Run the pipeline in a container so it behaves the same on every machine.
+#   docker compose run --rm pipeline
+services:
+  pipeline:
+    build: .
+    env_file:
+      - .env
+    volumes:
+      # Mount data/ and logs/ so results survive after the container exits.
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./docs/figures:/app/docs/figures
+    command: python3 scripts/run_pipeline.py --env dev
