@@ -8,19 +8,29 @@ into PostgreSQL continuously.
 
 ## Quick start
 
-```bash
-pip install -r requirements.txt
-cp .env.example .env                 # set POSTGRES_PASSWORD
-docker compose up -d postgres        # schema is created automatically
+One entry point runs the whole pipeline -- Postgres, the generator, and the
+Spark streaming job together, each in its own container:
 
-python data_generator.py                    # terminal 1
-python spark_streaming_to_postgres.py       # terminal 2
-python scripts/verify_postgres.py           # terminal 3
+```bash
+cp .env.example .env                 # set POSTGRES_PASSWORD
+docker compose up -d --build         # schema is created automatically
 ```
 
-No database handy? See the whole thing work anyway:
+```bash
+docker compose ps                    # check everything is up
+docker compose logs -f streaming     # follow the Spark job's logs
+python scripts/verify_postgres.py    # from the host venv, or use Adminer below
+docker compose down                  # stop everything (keeps data)
+```
+
+Browse the tables at http://localhost:8080 (Adminer -- server `postgres`,
+user `pipeline_user`, database `ecommerce`).
+
+No database handy? Run the Spark side alone, no Docker, no Postgres, straight
+to console:
 
 ```bash
+pip install -r requirements.txt
 python data_generator.py --files 3 --rows 200
 python spark_streaming_to_postgres.py --console --duration 30
 ```
