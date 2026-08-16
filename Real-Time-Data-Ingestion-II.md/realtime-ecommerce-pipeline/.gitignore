@@ -18,8 +18,14 @@ __pycache__/
 venv/
 .pytest_cache/
 .ipynb_checkpoints/
+*.egg-info/
 
 spark-warehouse/
 metastore_db/
 derby.log
 jars/*.jar
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
