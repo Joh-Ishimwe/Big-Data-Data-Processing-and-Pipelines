@@ -15,4 +15,4 @@ RUN pip3 install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-CMD ["python3", "spark_streaming_to_postgres.py", "--env", "dev"]
+CMD ["python3", "run_pipeline.py", "--env", "dev"]
