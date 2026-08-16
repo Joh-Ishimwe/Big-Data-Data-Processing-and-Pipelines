@@ -43,22 +43,6 @@ def counts_by_window(df: DataFrame, window_duration: str = "1 minute",
     )
 
 
-def revenue_by_category(df: DataFrame, window_duration: str = "1 minute",
-                        watermark_delay: str = "2 minutes") -> DataFrame:
-    """Revenue per category per window. Purchases only."""
-    return (
-        df.filter(F.col("revenue").isNotNull())
-          .withWatermark("event_timestamp", watermark_delay)
-          .groupBy(F.window(F.col("event_timestamp"), window_duration),
-                   F.col("category"))
-          .agg(F.round(F.sum("revenue"), 2).alias("total_revenue"),
-               F.count("*").alias("purchase_count"))
-          .select(F.col("window.start").alias("window_start"),
-                  F.col("window.end").alias("window_end"),
-                  "category", "total_revenue", "purchase_count")
-    )
-
-
 def batch_latency_stats(df: DataFrame) -> DataFrame:
     """Per-batch latency: event creation -> the moment Spark processed it.
 
