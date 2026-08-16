@@ -23,6 +23,8 @@ def spark() -> SparkSession:
         .master("local[2]")
         .config("spark.sql.shuffle.partitions", 2)
         .config("spark.ui.enabled", "false")
+        # Match build_spark()'s override — see src/utils/helpers.py for why.
+        .config("spark.sql.ansi.enabled", "false")
         .getOrCreate()
     )
     session.sparkContext.setLogLevel("ERROR")

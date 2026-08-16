@@ -22,6 +22,12 @@ def build_spark(cfg: Dict[str, Any]) -> SparkSession:
         .master(spark_cfg["master"])
         .config("spark.sql.shuffle.partitions", spark_cfg["shuffle_partitions"])
         .config("spark.sql.session.timeZone", "UTC")
+        # Explicit, not just relying on whatever the installed Spark version
+        # defaults to: cleaning.py depends on cast() returning null for an
+        # unconvertible value ("set invalid values to NaN"). Spark 4.0 flipped
+        # ANSI mode on by default, where a bad cast raises instead of nulling —
+        # pin it off so this pipeline behaves the same on 3.x and 4.x.
+        .config("spark.sql.ansi.enabled", "false")
         .getOrCreate()
     )
     session.sparkContext.setLogLevel(spark_cfg.get("log_level", "WARN"))
