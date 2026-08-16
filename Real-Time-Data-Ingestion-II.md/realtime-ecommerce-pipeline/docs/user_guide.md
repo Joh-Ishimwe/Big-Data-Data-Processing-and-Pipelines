@@ -6,84 +6,45 @@ Every command is run from the project root.
 
 | Requirement | Check with | Notes |
 |---|---|---|
-| Python 3.10+ | `python --version` | |
-| Java 8, 11 or 17 | `java -version` | Spark runs on the JVM. Java 21 mostly works; 17 is safest. |
-| Docker | `docker --version` | Only if you want PostgreSQL via compose |
-| Internet, first run only | | Spark downloads the PostgreSQL JDBC driver once |
+| Docker Desktop | `docker --version` | The whole pipeline runs in containers -- no local Spark, Java, or Hadoop setup needed |
+| Python 3.10+ | `python --version` | Only needed on the host for verification/measurement scripts, running the unit tests, or running the pipeline without Docker (section 7) |
 
-## 1. Install
-
-```bash
-python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-```
-
-## 2. Configure secrets
+## 1. Configure secrets
 
 ```bash
 cp .env.example .env
 ```
 
-Open `.env` and set `POSTGRES_PASSWORD`. The pipeline refuses to start without
-it — an unset password should fail loudly at startup, not silently at the first
-write.
+Open `.env` and set `POSTGRES_PASSWORD`. Docker Compose and the pipeline read
+the same value, so they always agree.
 
-## 3. Start PostgreSQL
-
-**Option A — Docker (recommended):**
+## 2. Run the whole pipeline -- one command
 
 ```bash
-docker compose up -d postgres
-docker compose ps                  # wait until it says "healthy"
+docker compose up -d --build
 ```
 
-The schema is created automatically the first time the container starts, from
-`sql/postgres_setup.sql`.
+This builds the image (only needed again after a code change) and starts
+three containers:
 
-**Option B — an existing PostgreSQL:**
+| Container | What it does |
+|---|---|
+| `postgres` | The database. Schema is created automatically on first start from `sql/postgres_setup.sql`. |
+| `pipeline` | `run_pipeline.py` -- the event generator on a background thread and the Spark streaming job on the main thread, together in one process. |
+| `adminer` | Web UI for browsing the tables, at http://localhost:8080 |
 
 ```bash
-psql -U postgres -c "CREATE DATABASE ecommerce;"
-psql -U postgres -c "CREATE USER pipeline_user WITH PASSWORD 'your_password';"
-psql -U postgres -d ecommerce -f sql/postgres_setup.sql
+docker compose ps                  # check everything is up
+docker compose logs -f pipeline    # follow the generator + Spark job's logs live
+docker compose down                # stop everything (keeps data)
+docker compose down -v             # stop and delete the postgres volume too
 ```
 
-Verify:
+## 3. Verify it is working
 
-```bash
-docker compose exec postgres psql -U pipeline_user -d ecommerce -c "\dt ecommerce.*"
-```
-
-You should see three tables: `user_events`, `event_counts_by_minute`,
-`pipeline_runs`.
-
-## 4. Run the pipeline
-
-You need **two terminals** — the generator and the streaming job are separate
-processes, exactly as a real producer and consumer would be.
-
-**Terminal 1 — produce events:**
-
-```bash
-python data_generator.py
-```
-
-A new CSV lands in `data/raw/incoming/` every 5 seconds. Leave it running.
-
-**Terminal 2 — consume them:**
-
-```bash
-python spark_streaming_to_postgres.py
-```
-
-The first launch takes 30–60 seconds while Spark downloads the JDBC driver.
-After that you will see one JSON log line per micro-batch.
-
-Stop either with `Ctrl+C`. The streaming job shuts down gracefully and its
-checkpoint means restarting resumes rather than reprocessing.
-
-## 5. Verify it is working
+From the host, in a Python venv (`pip install -r requirements.txt`) --
+Postgres's port 5432 is published to your machine, so no container access is
+needed:
 
 ```bash
 python scripts/verify_postgres.py
@@ -102,16 +63,15 @@ Purchases with wrong revenue (must be 0)                  0
 Or query directly:
 
 ```bash
-docker compose exec postgres psql -U pipeline_user -d ecommerce \
-  -f /dev/stdin < sql/verification_queries.sql
+docker compose exec postgres psql -U pipeline_user -d ecommerce -f /dev/stdin < sql/verification_queries.sql
 ```
 
-Or browse the tables at http://localhost:8080 (Adminer — server `postgres`,
+Or browse the tables at http://localhost:8080 (Adminer -- server `postgres`,
 user `pipeline_user`, database `ecommerce`).
 
-## 6. Measure performance
+## 4. Measure performance
 
-With both processes running:
+Also runs from the host and only needs `psycopg2` -- no local Spark required:
 
 ```bash
 python scripts/measure_performance.py 60      # sample for 60 seconds
@@ -119,65 +79,89 @@ python scripts/measure_performance.py 60      # sample for 60 seconds
 
 Results are printed and saved to `logs/performance_sample.json`.
 
-## 7. Run the tests
+## 5. Run the unit tests
 
 ```bash
-pytest -q                          # all 37 tests, no database required
+pip install -r requirements.txt
+pytest -q                          # all 37 tests, no Docker or database required
 pytest tests/test_streaming_integration.py -v
 ```
 
 The tests fake the database and use a temp folder, so they are safe to run at
-any time.
+any time. **Windows note:** PySpark's Python-worker socket occasionally fails
+to bind in a local Windows venv (`PythonWorkerFactory` timeout) -- a known
+environment quirk, unrelated to the pipeline's correctness, which is why the
+containerized path in section 2 is the recommended way to run this project.
 
-## Useful variations
+## 6. One-off variations
+
+The `pipeline` container's command is fixed to `run_pipeline.py --env dev`
+for a normal run. To try flags without touching `docker-compose.yml`:
 
 ```bash
-# See the transformed rows in the terminal without touching PostgreSQL
-python spark_streaming_to_postgres.py --console
+docker compose run --rm pipeline python3 run_pipeline.py --duration 60
+docker compose run --rm pipeline python3 run_pipeline.py --console
+docker compose run --rm pipeline python3 run_pipeline.py --dirty-rate 0.5 --files 5
+docker compose run --rm pipeline python3 run_pipeline.py --reset-checkpoints
+```
 
-# Stop automatically after 60 seconds (good for demos)
-python spark_streaming_to_postgres.py --duration 60
+## 7. Running without Docker (optional)
 
-# Raw events only, skip the windowed aggregates
-python spark_streaming_to_postgres.py --no-aggregates
+For local debugging of the Spark side, `data_generator.py` and
+`spark_streaming_to_postgres.py` still work standalone:
 
-# Reprocess every file from scratch (safe: the write is idempotent)
-python spark_streaming_to_postgres.py --reset-checkpoints
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+docker compose up -d postgres      # or point .env at a real Postgres instead
 
-# Generate a fixed burst instead of running forever
-python data_generator.py --files 10 --rows 500 --interval 0
+python data_generator.py                    # terminal 1
+python spark_streaming_to_postgres.py       # terminal 2
+```
 
-# Stress the quarantine path
-python data_generator.py --dirty-rate 0.5 --files 5
+Or the single-process equivalent of what Docker runs:
 
-# Reproducible output for testing
-python data_generator.py --files 3 --seed 42
+```bash
+python run_pipeline.py
+```
 
-# Regenerate the architecture diagram
-python scripts/make_architecture_diagram.py
+On Windows this path needs a local Java 17 install, `winutils.exe` on
+`HADOOP_HOME` (Spark's file-access shim), and no conflicting `SPARK_HOME`
+pointing at a different Spark install -- see Troubleshooting. This is exactly
+what section 2's containers avoid, which is why Docker is the recommended way
+to run this project.
+
+No database handy at all? See the whole thing work anyway:
+
+```bash
+python data_generator.py --files 3 --rows 200
+python spark_streaming_to_postgres.py --console --duration 30
 ```
 
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
 |---|---|---|
+| `Cannot connect to the Docker daemon` | Docker Desktop isn't running | Start Docker Desktop and retry |
 | `ConfigError: POSTGRES_PASSWORD is not set` | No `.env` | `cp .env.example .env` and edit |
-| `Cannot connect to PostgreSQL` | Container not ready | `docker compose ps`, wait for "healthy" |
-| `JAVA_HOME is not set` | No JVM | Install Java 17, set `JAVA_HOME` |
-| Job starts but no rows appear | Generator not running | Check `ls data/raw/incoming/` is growing |
-| Restart processes nothing | Checkpoint says files are done | Expected. Use `--reset-checkpoints` to redo |
-| `UndefinedTable: relation does not exist` | Schema not created | Run `sql/postgres_setup.sql` |
-| `Current batch is falling behind` | Backlog growing | Raise `trigger_interval` or lower `max_files_per_trigger`; see performance_metrics.md |
-| Downloading jars hangs | No internet | Pre-download the jar and use `--jars` |
+| `pipeline` container exits immediately, "Cannot connect to PostgreSQL" | `postgres` not healthy yet | `docker compose ps`, wait for "healthy"; compose already waits on this via `depends_on`, so a repeat usually means the previous volume has a stale password -- try `docker compose down -v` |
+| `Wrong basePath ... for the root path` | Checkpoint/data folder has file paths from a different run (e.g. switched from a local host run to Docker, or the reverse) | `docker compose down`, then clear the stale state: `rm -rf data/raw/incoming/* data/raw/quarantine/* data/checkpoints/*`, then `docker compose up -d` |
+| `JAVA_HOME is not set` / `winutils.exe` errors | Only affects section 7 (no Docker) | Install Java 17; download `winutils.exe`/`hadoop.dll` and point `HADOOP_HOME` at their folder |
+| `Py4JException: Constructor ... does not exist` | Only affects section 7 -- a different Spark install is on `SPARK_HOME` | Unset `SPARK_HOME` for this project's shell session |
+| Job starts but no rows appear | Generator not running, or its thread died | `docker compose logs pipeline \| grep generator`; confirm `data/raw/incoming/` is growing |
+| Restart processes nothing | Checkpoint says files are done | Expected. Use `--reset-checkpoints` (section 6) to redo |
+| `UndefinedTable: relation does not exist` | Schema not created | Confirm `sql/postgres_setup.sql` is mounted at `/docker-entrypoint-initdb.d/`; it only runs on an empty volume, so `docker compose down -v` then `up` if the schema changed |
+| `Current batch is falling behind` | Batch slower than trigger | Raise `trigger_interval` in `config/dev.yaml`, or lower `max_files_per_trigger`; see `performance_metrics.md` |
+| Downloading jars hangs | No internet on first launch | Pre-download the jar and use `--jars`, or check the container has network access |
 | Duplicate rows in `user_events` | Should be impossible | Confirm `event_id` is still the PRIMARY KEY |
 
 ## Housekeeping
 
-`data/raw/incoming/` grows forever — nothing deletes consumed files, because
-deleting them would break the checkpoint's record of what it has seen. For a
-long-running demo, stop both processes and clear the folder along with the
-checkpoints:
-
 ```bash
-rm -rf data/raw/incoming/* data/checkpoints/*
+docker compose down -v             # stops everything and deletes the postgres volume
+
+# The generator's output isn't inside the volume -- it's a host bind mount,
+# so it needs clearing separately for a genuinely clean slate:
+rm -rf data/raw/incoming/* data/raw/quarantine/* data/raw/archive/* data/checkpoints/* logs/*.json logs/*.log
 ```
