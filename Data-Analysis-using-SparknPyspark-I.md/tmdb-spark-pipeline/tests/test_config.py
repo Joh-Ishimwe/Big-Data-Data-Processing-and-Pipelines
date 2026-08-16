@@ -1,7 +1,9 @@
 """Tests for small config helpers."""
 from __future__ import annotations
 
-from src.utils.config import resolve_path
+import pytest
+
+from src.utils.config import ConfigError, load_config, resolve_path
 
 
 def test_resolve_path_joins_relative_paths(tmp_path):
@@ -15,3 +17,21 @@ def test_resolve_path_preserves_uri_paths(tmp_path):
     cfg = {"project_root": str(tmp_path), "paths": {"raw": "s3a://bucket/raw"}}
 
     assert resolve_path(cfg, "raw") == "s3a://bucket/raw"
+
+
+def test_secrets_are_stripped_of_pasted_whitespace(monkeypatch):
+    """A trailing space/newline from a copy-paste must not end up in the header."""
+    monkeypatch.setenv("TMDB_BEARER_TOKEN", "  abc123  \n")
+    monkeypatch.delenv("TMDB_API_KEY", raising=False)
+
+    cfg = load_config("test")
+
+    assert cfg["secrets"]["bearer_token"] == "abc123"
+
+
+def test_blank_secret_after_stripping_is_treated_as_missing(monkeypatch):
+    monkeypatch.setenv("TMDB_BEARER_TOKEN", "   ")
+    monkeypatch.delenv("TMDB_API_KEY", raising=False)
+
+    with pytest.raises(ConfigError):
+        load_config("test")
