@@ -44,6 +44,26 @@ cp .env.example .env      # then paste your TMDB token into .env
 
 You need Java 8/11/17 installed for Spark. Check with `java -version`.
 
+**Windows-specific gotchas** (hit and fixed while setting this up):
+- Use Python 3.10–3.12 for the venv, not the newest release — `matplotlib`/`numpy`
+  need prebuilt wheels, and a brand-new Python version often doesn't have them
+  yet, forcing a from-source build that needs an MSVC compiler you probably
+  don't have.
+- If `SPARK_HOME` is already set to some other Spark install on your machine,
+  unset it for this project (`Remove-Item Env:\SPARK_HOME` in PowerShell) —
+  otherwise PySpark silently launches *that* Spark version's JVM instead of
+  the one matching the pinned `pyspark==3.5.1`, and session creation fails
+  with a Py4J constructor error.
+- Use JDK 17 or 21, not 24/25 — JDK 24 permanently removed the Security
+  Manager, which breaks Hadoop's `UserGroupInformation` (used even in plain
+  local mode) with `UnsupportedOperationException: getSubject is not supported`.
+- Local file writes need `winutils.exe`/`hadoop.dll` on `HADOOP_HOME` — without
+  them, every parquet/CSV write fails with "Did not find winutils.exe".
+- `toPandas()` (used by every chart) needs `distutils`, removed from the
+  standard library in Python 3.12 — already handled: `setuptools` is a
+  dependency and gets imported first thing in `scripts/run_pipeline.py` to
+  restore it.
+
 ## Run it
 
 ```bash
