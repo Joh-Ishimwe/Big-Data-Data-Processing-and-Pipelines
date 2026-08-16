@@ -8,20 +8,22 @@ from typing import Any, Dict
 from pyspark.sql import SparkSession
 
 
-def _quiet_shutdown_hook_manager(jvm: Any) -> None:
-    """Silence a known-benign Spark-on-Windows shutdown log.
+# Known-benign Spark logs, silenced by name instead of lowering the level for
+# everything (so a real error would still show up). NativeCodeLoader's WARN
+# ("no native Hadoop lib, using pure-Java fallback" -- harmless) isn't here:
+# it doesn't go through Log4j2 the way Spark's own classes do, so Configurator
+# can't reach it. Tried it, verified it doesn't work, left it out.
+_QUIET_LOGGERS = [
+    "org.apache.spark.util.ShutdownHookManager",
+]
 
-    On shutdown, Spark's JVM-side cleanup tries to delete its temp dir, which
-    occasionally races with the Python gateway's own cleanup on Windows and
-    logs a NoSuchFileException as an ERROR -- after the pipeline has already
-    finished successfully. Nothing is left un-cleaned; it's cosmetic. Silenced
-    by logger name rather than by lowering the level for all of Spark's own
-    errors, so a real one would still show up.
-    """
+
+def _quiet_benign_logs(jvm: Any) -> None:
     try:
         configurator = jvm.org.apache.logging.log4j.core.config.Configurator
         level = jvm.org.apache.logging.log4j.Level
-        configurator.setLevel("org.apache.spark.util.ShutdownHookManager", level.OFF)
+        for name in _QUIET_LOGGERS:
+            configurator.setLevel(name, level.OFF)
     except Exception:  # noqa: BLE001 - cosmetic only, never worth failing the run over
         pass
 
@@ -49,7 +51,7 @@ def build_spark(cfg: Dict[str, Any]) -> SparkSession:
         .getOrCreate()
     )
     session.sparkContext.setLogLevel(spark_cfg.get("log_level", "WARN"))
-    _quiet_shutdown_hook_manager(session._jvm)
+    _quiet_benign_logs(session._jvm)
     return session
 
 
