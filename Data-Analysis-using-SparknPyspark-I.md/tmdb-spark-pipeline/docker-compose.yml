@@ -1,5 +1,6 @@
 # Run the pipeline in a container so it behaves the same on every machine.
-#   docker compose run --rm pipeline
+#   docker compose run --rm pipeline                            # incremental (default)
+#   docker compose run --rm pipeline python3 scripts/run_pipeline.py --env dev --mode daily
 services:
   pipeline:
     build: .
@@ -10,4 +11,5 @@ services:
       - ./data:/app/data
       - ./logs:/app/logs
       - ./docs/figures:/app/docs/figures
-    command: python3 scripts/run_pipeline.py --env dev
+    # incremental: only fetch ids missing from staging, not all 19 every time.
+    command: python3 scripts/run_pipeline.py --env dev --mode incremental
