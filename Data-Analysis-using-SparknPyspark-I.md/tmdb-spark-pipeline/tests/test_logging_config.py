@@ -45,6 +45,23 @@ def test_file_keeps_debug_and_full_context_regardless_of_console_level(tmp_path)
     assert '"movie_id": 299534' in contents
 
 
+def test_console_drops_long_context_values_instead_of_truncating(capsys, tmp_path):
+    """A long path or raw API error body should vanish, not end mid-word."""
+    try:
+        setup_logging(level="INFO", log_file=str(tmp_path / "pipeline.log"),
+                      as_json=True, console_level="INFO")
+        log = logging.getLogger("demo")
+        long_path = "C:\\" + ("x" * 200)
+        log.info("Wrote report", extra={"context": {"count": 5, "path": long_path}})
+
+        console_out = capsys.readouterr().out
+        assert "count=5" in console_out
+        assert long_path not in console_out
+        assert "…" not in console_out
+    finally:
+        _reset_logging()
+
+
 def test_console_shows_pointer_not_full_traceback_on_error(capsys, tmp_path):
     try:
         setup_logging(level="INFO", log_file=str(tmp_path / "pipeline.log"),

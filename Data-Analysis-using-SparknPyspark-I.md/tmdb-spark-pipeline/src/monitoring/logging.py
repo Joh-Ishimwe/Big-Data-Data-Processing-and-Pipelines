@@ -20,9 +20,11 @@ import sys
 from pathlib import Path
 from typing import Any, Dict
 
-# How long a single context value can be before the console line truncates it.
-# The file formatter never truncates — this is a console-only readability cap.
-_CONSOLE_VALUE_LIMIT = 120
+# How long a single context value can be before the console drops it entirely
+# (absolute paths, raw API error bodies, ...). Not truncated with an ellipsis:
+# half a file path or half a JSON blob reads as noise, not information. The
+# file formatter never drops anything — this is a console-only readability cap.
+_CONSOLE_VALUE_LIMIT = 60
 
 # Spelled out explicitly rather than relying on logging.getLevelName()'s
 # ambiguous dual direction (name->int for a string, int->name for a number).
@@ -59,8 +61,12 @@ class ConsoleFormatter(logging.Formatter):
 
         context = getattr(record, "context", None)
         if context and not record.exc_info:
-            summary = ", ".join(f"{k}={self._short(v)}" for k, v in context.items())
-            line += f"  ({summary})"
+            shown = {k: v for k, v in
+                     ((k, self._display(v)) for k, v in context.items())
+                     if v is not None}
+            if shown:
+                summary = ", ".join(f"{k}={v}" for k, v in shown.items())
+                line += f"  ({summary})"
 
         if record.exc_info:
             # Plain ASCII, not an em-dash: default Windows console codepages
@@ -70,11 +76,10 @@ class ConsoleFormatter(logging.Formatter):
         return line
 
     @staticmethod
-    def _short(value: Any) -> str:
+    def _display(value: Any) -> str | None:
+        """Return a short display string, or None to drop the value entirely."""
         text = str(value)
-        if len(text) > _CONSOLE_VALUE_LIMIT:
-            text = text[:_CONSOLE_VALUE_LIMIT].rstrip() + "…"
-        return text
+        return text if len(text) <= _CONSOLE_VALUE_LIMIT else None
 
 
 def setup_logging(level: str = "INFO", log_file: str | None = None,
