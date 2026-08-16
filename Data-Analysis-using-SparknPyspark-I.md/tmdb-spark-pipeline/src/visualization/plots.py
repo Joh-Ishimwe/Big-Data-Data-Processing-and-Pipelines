@@ -26,7 +26,8 @@ def _save(fig, out_dir: str, name: str) -> str:
     path = str(Path(out_dir) / f"{name}.png")
     fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)
-    log.info("Saved figure", extra={"context": {"path": path}})
+    # DEBUG, not INFO: build_all() logs one summary line for all 5 charts.
+    log.debug("Saved figure", extra={"context": {"path": path}})
     return path
 
 
@@ -107,6 +108,9 @@ def build_all(clean_df: DataFrame, genre_df: DataFrame, yearly_df: DataFrame,
         try:
             paths.append(job())
         except Exception as exc:  # noqa: BLE001 - charts are non-critical
-            log.error("Chart failed", exc_info=True,
-                      extra={"context": {"chart": name, "error": str(exc)}})
+            # Chart name in the message itself: a traceback suppresses context
+            # on the console (see ConsoleFormatter), so it can't rely on that.
+            log.error(f"Chart '{name}' failed", exc_info=True,
+                      extra={"context": {"error": str(exc)}})
+    log.info(f"Saved {len(paths)}/{len(jobs)} charts")
     return paths

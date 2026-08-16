@@ -53,7 +53,10 @@ def main() -> int:
             result = daily_pipeline.run(cfg, skip_ingest=args.skip_ingest)
         else:
             result = incremental_pipeline.run(cfg)
-        log.info("Run summary", extra={"context": result})
+        # DEBUG, not INFO: daily_pipeline/incremental_pipeline already logged
+        # their own short "finished successfully in Xs" summary -- this is
+        # the same data again, kept in full in the file.
+        log.debug("Run summary", extra={"context": result})
         return 0
     except Exception:  # noqa: BLE001
         log.error("Run aborted", exc_info=True)

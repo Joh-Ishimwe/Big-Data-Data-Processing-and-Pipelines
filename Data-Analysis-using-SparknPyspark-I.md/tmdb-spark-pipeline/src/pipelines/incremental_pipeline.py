@@ -41,17 +41,24 @@ def run(cfg: Dict[str, Any], movie_ids: List[int] | None = None) -> Dict[str, An
                  extra={"context": {"known": len(known), "to_fetch": len(todo)}})
         if not todo:
             metrics.set("status", "no_new_data")
+            log.info("Nothing new to fetch; skipping the rest of the run")
             return metrics.as_dict()
 
         raw_path = ingest(cfg, metrics, movie_ids=todo)
         transform(cfg, metrics, spark, raw_path)
         analyse(cfg, metrics, spark, staging_path)
         metrics.set("status", "success")
-        return metrics.as_dict()
+        summary = metrics.as_dict()
+        log.info(f"Incremental run finished successfully in {summary['duration_seconds']}s",
+                 extra={"context": summary["counters"]})
+        return summary
     except Exception as exc:  # noqa: BLE001
         metrics.set("status", "failed")
         metrics.set("error", str(exc))
-        log.error("Incremental pipeline failed", exc_info=True)
+        duration = metrics.as_dict()["duration_seconds"]
+        # Duration in the message, not context: exc_info=True suppresses
+        # context on the console -- see ConsoleFormatter.
+        log.error(f"Incremental run failed after {duration}s", exc_info=True)
         raise
     finally:
         # Anchored to the project root -- see project_path()'s docstring for why.

@@ -44,5 +44,8 @@ class RunMetrics:
         path = Path(directory) / f"metrics_{self.run_id}.json"
         payload = self.as_dict()
         path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-        log.info("Run metrics", extra={"context": payload})
+        # DEBUG, not INFO: the pipeline's own "finished successfully in Xs"
+        # (or "failed after Xs") message is the console-facing signal --
+        # this is the same data again, kept in full in the file for later.
+        log.debug("Run metrics", extra={"context": payload})
         return str(path)

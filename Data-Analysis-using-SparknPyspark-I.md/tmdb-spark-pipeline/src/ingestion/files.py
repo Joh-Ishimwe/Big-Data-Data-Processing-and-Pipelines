@@ -30,8 +30,10 @@ def write_raw_json(records: List[Dict[str, Any]], raw_dir: str,
     with path.open("w", encoding="utf-8") as fh:
         for record in records:
             fh.write(json.dumps(record, ensure_ascii=False) + "\n")
-    log.info("Wrote raw file",
-             extra={"context": {"path": str(path), "records": len(records)}})
+    # DEBUG, not INFO: TMDBClient.fetch_many() already logged the headline
+    # "Fetched N/M movies" -- this is the implementation detail behind it.
+    log.debug("Wrote raw file",
+              extra={"context": {"path": str(path), "records": len(records)}})
     return str(path)
 
 
@@ -45,8 +47,10 @@ def write_failures(failures: List[Dict[str, Any]], raw_dir: str,
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / "failures.json"
     path.write_text(json.dumps(failures, indent=2), encoding="utf-8")
-    log.warning("Wrote failure report",
-                extra={"context": {"path": str(path), "count": len(failures)}})
+    # DEBUG, not WARNING: each failed movie already got its own warning/error
+    # log -- this is just where the dead-letter file for them landed.
+    log.debug("Wrote failure report",
+              extra={"context": {"path": str(path), "count": len(failures)}})
     return str(path)
 
 
