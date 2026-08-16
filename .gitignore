@@ -1,0 +1,15 @@
+# Shared virtual environment lives at repo root, not inside either sub-project.
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
