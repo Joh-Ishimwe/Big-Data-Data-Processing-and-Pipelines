@@ -121,3 +121,60 @@ def test_429_retry_after_seconds_overrides_backoff(cfg, monkeypatch):
 )
 def test_parse_retry_after(value, expected):
     assert _parse_retry_after(value) == expected
+
+
+def test_fetch_many_dedupes_ids(cfg, monkeypatch):
+    calls = {"n": 0}
+
+    def fake_get(*_args, **_kwargs):
+        calls["n"] += 1
+        return FakeResponse(200, {"id": 1, "title": "Ok"})
+
+    client = TMDBClient(cfg)
+    monkeypatch.setattr(client.session, "get", fake_get)
+    ok, failed = client.fetch_many([1, 1, 1])
+    assert calls["n"] == 1
+    assert len(ok) == 1 and len(failed) == 0
+
+
+def test_circuit_breaker_stops_after_consecutive_transient_failures(cfg, monkeypatch):
+    cfg["api"]["circuit_breaker_threshold"] = 2
+    calls = {"n": 0}
+
+    def fake_get(*_args, **_kwargs):
+        calls["n"] += 1
+        return FakeResponse(500)
+
+    client = TMDBClient(cfg)
+    monkeypatch.setattr(client.session, "get", fake_get)
+    ok, failed = client.fetch_many([1, 2, 3, 4, 5])
+
+    assert len(ok) == 0
+    assert len(failed) == 5
+    # ids 3, 4, 5 are skipped by the breaker without being retried at all.
+    circuit_opened = [f for f in failed if f["reason"] == "circuit_open"]
+    assert {f["movie_id"] for f in circuit_opened} == {3, 4, 5}
+    # 2 ids x (1 attempt + max_retries retries) calls, none for the skipped ids.
+    assert calls["n"] == 2 * (cfg["api"]["max_retries"] + 1)
+
+
+def test_circuit_breaker_ignores_permanent_failures(cfg, monkeypatch):
+    """404s (bad ids) must not trip or reset the breaker either way."""
+    cfg["api"]["circuit_breaker_threshold"] = 3
+
+    def fake_get(url, **_kwargs):
+        if url.endswith("movie/3"):
+            return FakeResponse(404)
+        return FakeResponse(500)
+
+    client = TMDBClient(cfg)
+    monkeypatch.setattr(client.session, "get", fake_get)
+    ok, failed = client.fetch_many([1, 2, 3, 4, 5])
+
+    reasons = {f["movie_id"]: f["reason"] for f in failed}
+    assert reasons[1] == "transient_exhausted"
+    assert reasons[2] == "transient_exhausted"
+    assert reasons[3] == "permanent"            # still attempted...
+    assert reasons[4] == "transient_exhausted"  # ...and doesn't reset the streak
+    # 3 consecutive transient failures (1, 2, 4) trips the breaker before id 5.
+    assert reasons[5] == "circuit_open"

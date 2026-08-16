@@ -10,6 +10,7 @@ api:
   backoff_base: 1.0       # first wait = 1s, then 2s, 4s, 8s ...
   backoff_max: 30.0       # never wait longer than this between tries
   rate_limit_sleep: 0.25  # polite pause between successful calls
+  circuit_breaker_threshold: 3  # fail fast in test runs
 
 spark:
   app_name: "tmdb-test"
