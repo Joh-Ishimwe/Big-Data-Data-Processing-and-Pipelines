@@ -107,7 +107,11 @@ def make_event_batch_writer(cfg: Dict[str, Any], metrics: RunMetrics, run_id: st
                             extra={"context": {"batch_id": batch_id, "rows": rows_bad}})
 
             if rows_good:
-                (valid.foreachPartition(
+                # One partition = one Postgres connection. Without coalescing,
+                # partition count follows file count (up to max_files_per_trigger),
+                # so a batch of a few hundred rows can open 5 connections for no
+                # benefit. 2 keeps some parallelism without the extra connections.
+                (valid.coalesce(2).foreachPartition(
                     lambda rows: pg.write_events_partition(
                         rows, conn_kwargs, events_table, page_size, retry_cfg)))
 
