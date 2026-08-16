@@ -1,8 +1,13 @@
-# Local PostgreSQL for the pipeline.
+# The whole pipeline, containerized -- one entry point, no local Spark/Java/
+# Hadoop setup required.
+#   docker compose up --build          run everything: postgres + pipeline
+#   docker compose up -d --build       same, detached
+#   docker compose logs -f pipeline    follow the generator + Spark job's logs
+#   docker compose down                stop everything (keeps data + postgres volume)
+#   docker compose down -v             stop and delete the postgres volume too
+#
+# To run only Postgres (e.g. for the app running locally in a venv instead):
 #   docker compose up -d postgres
-#   docker compose logs -f postgres
-#   docker compose down            (keeps data)
-#   docker compose down -v         (deletes data)
 
 services:
   postgres:
@@ -25,6 +30,29 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  # The whole pipeline in one container: run_pipeline.py starts the event
+  # generator on a background thread and the Spark streaming job on the main
+  # thread. POSTGRES_HOST is overridden to the Compose service name -- inside
+  # the Docker network "localhost" would mean this container itself, not the
+  # postgres one.
+  pipeline:
+    build: .
+    container_name: ecommerce_pipeline
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      APP_ENV: dev
+      POSTGRES_HOST: postgres
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    # Dockerfile's CMD already runs run_pipeline.py --env dev; spelled out
+    # here too so `docker compose ps` and logs are self-explanatory.
+    command: ["python3", "run_pipeline.py", "--env", "dev"]
 
   # Optional web UI for browsing the tables: http://localhost:8080
   adminer:
