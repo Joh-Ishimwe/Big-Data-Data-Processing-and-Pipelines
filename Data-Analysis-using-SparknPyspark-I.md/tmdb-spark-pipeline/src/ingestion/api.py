@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import random
 import time
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 import requests
@@ -29,7 +31,36 @@ class PermanentAPIError(Exception):
 
 
 class TransientAPIError(Exception):
-    """The request failed for a reason that may disappear on a retry."""
+    """The request failed for a reason that may disappear on a retry.
+
+    retry_after carries a server-suggested wait time (from a 429's
+    Retry-After header) so the backoff loop can honour it instead of
+    guessing.
+    """
+
+    def __init__(self, message: str, retry_after: Optional[float] = None) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
+def _parse_retry_after(value: Optional[str]) -> Optional[float]:
+    """Parse a Retry-After header: either delay-seconds or an HTTP-date.
+
+    Returns None if the header is absent or unparseable — the caller falls
+    back to its own exponential backoff in that case.
+    """
+    if not value:
+        return None
+    value = value.strip()
+    if value.isdigit():
+        return float(value)
+    try:
+        target = parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        return None
+    if target.tzinfo is None:
+        target = target.replace(tzinfo=timezone.utc)
+    return max((target - datetime.now(timezone.utc)).total_seconds(), 0.0)
 
 
 class TMDBClient:
@@ -85,7 +116,8 @@ class TMDBClient:
         if resp.status_code in PERMANENT_HTTP_STATUSES:
             raise PermanentAPIError(f"HTTP {resp.status_code} for {url}: {resp.text[:200]}")
         if resp.status_code in TRANSIENT_HTTP_STATUSES:
-            raise TransientAPIError(f"HTTP {resp.status_code} for {url}")
+            retry_after = _parse_retry_after(resp.headers.get("Retry-After"))
+            raise TransientAPIError(f"HTTP {resp.status_code} for {url}", retry_after=retry_after)
         # Unknown code: treat as transient once rather than losing the record.
         raise TransientAPIError(f"Unexpected HTTP {resp.status_code} for {url}")
 
@@ -113,6 +145,10 @@ class TMDBClient:
                     raise
                 wait = min(self.backoff_base * (2 ** (attempt - 1)), self.backoff_max)
                 wait += random.uniform(0, wait * 0.1)
+                if exc.retry_after is not None:
+                    # The server told us exactly how long to wait (e.g. a 429
+                    # rate limit) — that overrides our own guess, never shortens it.
+                    wait = max(wait, exc.retry_after)
                 log.warning("Transient failure, retrying",
                             extra={"context": {"path": path, "attempt": attempt,
                                                "sleep_seconds": round(wait, 2),

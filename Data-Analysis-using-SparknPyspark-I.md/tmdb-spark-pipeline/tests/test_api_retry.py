@@ -8,7 +8,9 @@ from __future__ import annotations
 import pytest
 import requests
 
-from src.ingestion.api import PermanentAPIError, TMDBClient, TransientAPIError
+from src.ingestion.api import (
+    PermanentAPIError, TMDBClient, TransientAPIError, _parse_retry_after,
+)
 
 
 @pytest.fixture()
@@ -22,10 +24,11 @@ def cfg():
 
 
 class FakeResponse:
-    def __init__(self, status_code, payload=None):
+    def __init__(self, status_code, payload=None, headers=None):
         self.status_code = status_code
         self._payload = payload or {}
         self.text = "fake body"
+        self.headers = headers or {}
 
     def json(self):
         return self._payload
@@ -83,3 +86,38 @@ def test_fetch_many_survives_a_bad_id(cfg, monkeypatch):
     monkeypatch.setattr(client.session, "get", fake_get)
     ok, failed = client.fetch_many([0, 1, 2])
     assert len(ok) == 2 and len(failed) == 1
+
+
+def test_429_retry_after_seconds_overrides_backoff(cfg, monkeypatch):
+    calls = {"n": 0}
+    sleeps = []
+
+    def fake_get(*_args, **_kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return FakeResponse(429, headers={"Retry-After": "5"})
+        return FakeResponse(200, {"id": 1, "title": "Ok"})
+
+    client = TMDBClient(cfg)
+    monkeypatch.setattr(client.session, "get", fake_get)
+    monkeypatch.setattr("src.ingestion.api.time.sleep", lambda s: sleeps.append(s))
+
+    result = client._request_with_retry("movie/1")
+
+    assert result["title"] == "Ok"
+    # backoff_base=0.01 would normally sleep ~0.01s; the server-suggested
+    # 5s must win instead of being overridden by our own guess.
+    assert sleeps and sleeps[0] >= 5.0
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        (None, None),
+        ("", None),
+        ("120", 120.0),
+        ("not-a-date", None),
+    ],
+)
+def test_parse_retry_after(value, expected):
+    assert _parse_retry_after(value) == expected
