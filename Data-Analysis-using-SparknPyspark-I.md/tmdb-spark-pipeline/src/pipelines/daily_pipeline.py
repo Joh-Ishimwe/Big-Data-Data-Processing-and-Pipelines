@@ -34,15 +34,9 @@ def ingest(cfg: Dict[str, Any], metrics: RunMetrics,
            allow_empty: bool = False) -> Optional[str]:
     """Stage 1 — pull from the API, land untouched JSON in the raw zone.
 
-    allow_empty=False (the daily-run default): zero records out of the full
-    id list means something is badly wrong (API down, bad key) -- abort loudly
-    rather than write nothing and let later stages fail more confusingly.
-
-    allow_empty=True (used by the incremental run): the ids being fetched
-    here are only the ones missing from staging, which can be *just* a
-    permanently-invalid id (like 0) that will never make it into staging and
-    so looks "missing" forever. Zero records in that case isn't a systemic
-    failure, it's "nothing new to add" -- return None instead of raising.
+    allow_empty=True (incremental mode only): zero records isn't an error --
+    the only "missing" id left may be a permanently-invalid one like 0.
+    Returns None instead of raising in that case.
     """
     # `or` would treat an intentionally empty list the same as "not passed"
     # and silently fall back to fetching everything — check for None instead.
