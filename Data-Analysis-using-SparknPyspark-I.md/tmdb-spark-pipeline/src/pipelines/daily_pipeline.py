@@ -106,7 +106,9 @@ def analyse(cfg: Dict[str, Any], metrics: RunMetrics, spark,
 
     log.info(f"Wrote {len(outputs)} report tables to data/processed")
 
-    figure_paths = plots.build_all(df, genre_df, yearly_df, compare_df, figures_dir)
+    # genre_df (the mean/median aggregate) isn't passed here -- the ROI box
+    # plot needs the raw per-movie values, so it explodes clean_df itself.
+    figure_paths = plots.build_all(df, yearly_df, compare_df, figures_dir)
     metrics.set("figures", figure_paths)
     metrics.set("reports", list(outputs))
 
