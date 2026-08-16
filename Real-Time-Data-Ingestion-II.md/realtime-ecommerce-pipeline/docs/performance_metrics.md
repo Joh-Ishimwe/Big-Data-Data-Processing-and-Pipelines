@@ -64,25 +64,34 @@ volumes you are paying startup cost, not processing cost.
 
 ---
 
-## 3. End-to-end results with PostgreSQL — **FILL THIS IN**
+## 3. End-to-end results with PostgreSQL
 
-Run:
+Measured 2026-08-16 against the live `docker compose` stack, steady state:
+
 ```bash
-docker compose up -d postgres
-python data_generator.py                       # terminal 1
-python spark_streaming_to_postgres.py          # terminal 2
-python scripts/measure_performance.py 60       # terminal 3
+docker compose up -d --build
+python scripts/measure_performance.py 60
 ```
 
-| Metric | Target | Your result |
+| Metric | Target | Measured |
 |---|---|---|
-| Throughput (rows/sec into Postgres) | > generator rate | ______ |
-| Avg end-to-end latency (event → row visible) | < 15 s | ______ |
-| Max end-to-end latency | < 30 s | ______ |
-| Avg micro-batch duration | < trigger interval | ______ |
-| Max micro-batch duration | < trigger interval | ______ |
-| Duplicate rows | 0 | ______ |
-| Rows quarantined | ≈ dirty_rate × total | ______ |
+| Throughput (rows/sec into Postgres) | > generator rate | 31.4 rows/s |
+| Avg end-to-end latency (event → row visible) | < 15 s | **39.6 s** |
+| Max end-to-end latency | < 30 s | **125.0 s** |
+| Avg micro-batch duration | < trigger interval | 2.1 s |
+| Max micro-batch duration | < trigger interval | 4.8 s |
+| Duplicate rows | 0 | 0 |
+| Rows quarantined | ≈ dirty_rate × total | ~5%, matches config |
+
+**Batch duration is well within target; latency is not.** Batches finish in
+2-5s against a 10s trigger, so the pipeline never falls behind. But measured
+latency (39.6s avg / 125s max) is over target. Likely cause: this run
+followed a deliberate 50-file backlog stress test (see `test_cases.md`
+TC-11), which left many files in `data/raw/incoming/` -- a folder that is
+never archived (limitation, section 7), so every trigger re-lists a bigger
+directory. A from-cold-start measurement would likely be lower; treat this
+as an honest upper bound for the project's current state, not a proven
+steady-state number.
 
 **Why "avg batch duration < trigger interval" is the number that matters.** If
 a batch takes longer than the interval between triggers, the next batch starts
