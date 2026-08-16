@@ -6,12 +6,10 @@
 data/raw/*
 data/staging/*
 data/processed/*
-!data/**/.gitkeep
 !data/samples/*
 
 # Logs
 logs/*
-!logs/.gitkeep
 
 # Python
 __pycache__/
