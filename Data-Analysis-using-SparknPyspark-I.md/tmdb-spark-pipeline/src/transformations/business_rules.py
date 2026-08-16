@@ -135,6 +135,25 @@ def search_by_cast_and_director(df: DataFrame, actor: str, director: str,
     return out.orderBy(order)
 
 
+def required_searches(df: DataFrame) -> Dict[str, DataFrame]:
+    """The two named search queries the brief asks for, by name.
+
+    Kept separate from the generic search_by_* functions above so the
+    business question ("who, exactly?") lives in one obvious place instead
+    of being buried in whatever script happens to call the generic helper.
+    """
+    return {
+        "bruce_willis_scifi_action": search_by_cast_and_genres(
+            df, "Bruce Willis", ["Science Fiction", "Action"],
+            sort_by="vote_average", ascending=False,
+        ),
+        "uma_thurman_tarantino": search_by_cast_and_director(
+            df, "Uma Thurman", "Quentin Tarantino",
+            sort_by="runtime", ascending=True,
+        ),
+    }
+
+
 # --------------------------------------------------------------------- #
 # Franchise vs standalone, franchises, directors
 # --------------------------------------------------------------------- #

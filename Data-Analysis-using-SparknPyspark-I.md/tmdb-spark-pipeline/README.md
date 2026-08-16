@@ -62,6 +62,7 @@ API tests fake the HTTP layer.
 
 - `data/staging/movies/` — cleaned parquet table (22 columns, one row per film)
 - `data/processed/rankings/*` — the ten best/worst tables
+- `data/processed/searches/*` — the two named searches (Bruce Willis Sci-Fi/Action, Uma Thurman + Tarantino)
 - `data/processed/{franchise_vs_standalone,top_franchises,top_directors,roi_by_genre,yearly_box_office}/`
 - `docs/figures/*.png` — the five required charts
 - `logs/pipeline.log`, `logs/metrics_<run_id>.json` — what happened and how long it took

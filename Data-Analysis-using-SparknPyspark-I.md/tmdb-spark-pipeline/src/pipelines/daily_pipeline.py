@@ -83,6 +83,9 @@ def analyse(cfg: Dict[str, Any], metrics: RunMetrics, spark,
     for name, table in br.all_rankings(df).items():
         outputs[name] = write_report_csv(table, f"{processed_dir}/rankings/{name}")
 
+    for name, table in br.required_searches(df).items():
+        outputs[name] = write_report_csv(table, f"{processed_dir}/searches/{name}")
+
     compare_df = br.franchise_vs_standalone(df)
     franchise_df = br.top_franchises(df)
     director_df = br.top_directors(df)
