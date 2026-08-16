@@ -9,6 +9,7 @@ api:
   backoff_base: 1.0
   backoff_max: 60.0
   rate_limit_sleep: 0.1
+  circuit_breaker_threshold: 8  # bigger batches tolerate a few more before giving up
 
 spark:
   app_name: "tmdb-prod"

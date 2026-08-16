@@ -10,12 +10,13 @@ api:
   backoff_base: 1.0       # first wait = 1s, then 2s, 4s, 8s ...
   backoff_max: 30.0       # never wait longer than this between tries
   rate_limit_sleep: 0.25  # polite pause between successful calls
+  circuit_breaker_threshold: 3  # fail fast in test runs
 
 spark:
   app_name: "tmdb-test"
   master: "local[*]"      # run Spark on this machine, all CPU cores
   shuffle_partitions: 8   # low number = right for tiny local data
-  log_level: "WARN"
+  log_level: "ERROR"      # keep Spark's own JVM-side logging out of test output
 
 paths:
   raw: "data/raw"

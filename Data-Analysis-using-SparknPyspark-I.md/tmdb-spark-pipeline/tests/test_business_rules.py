@@ -69,6 +69,36 @@ def test_search_by_cast_and_director(movies):
     assert [r["title"] for r in result.collect()] == ["Cheap Win"]
 
 
+def test_required_searches_bruce_willis_scifi_action(spark):
+    rows = [
+        (1, "Sci-Fi Actioner", "Bruce Willis|Other", "Action|Science Fiction",
+         "John Doe", 7.5, 100.0),
+        (2, "Wrong Genre", "Bruce Willis", "Drama", "John Doe", 9.0, 90.0),
+        (3, "Wrong Actor", "Someone Else", "Action|Science Fiction", "John Doe",
+         8.0, 95.0),
+    ]
+    cols = ["id", "title", "cast", "genres", "director", "vote_average", "runtime"]
+    df = spark.createDataFrame(rows, cols)
+    result = br.required_searches(df)["bruce_willis_scifi_action"]
+    assert [r["title"] for r in result.collect()] == ["Sci-Fi Actioner"]
+
+
+def test_required_searches_uma_thurman_tarantino(spark):
+    rows = [
+        (1, "Kill Bill Vol. 2", "Uma Thurman", "Action", "Quentin Tarantino",
+         8.2, 137.0),
+        (2, "Kill Bill Vol. 1", "Uma Thurman|Other", "Action", "Quentin Tarantino",
+         8.5, 111.0),
+        (3, "Wrong Director", "Uma Thurman", "Action", "Someone Else", 7.0, 90.0),
+    ]
+    cols = ["id", "title", "cast", "genres", "director", "vote_average", "runtime"]
+    df = spark.createDataFrame(rows, cols)
+    result = br.required_searches(df)["uma_thurman_tarantino"]
+    # sorted by runtime ascending, so Vol. 1 (111 min) comes before Vol. 2 (137 min)
+    assert [r["title"] for r in result.collect()] == \
+        ["Kill Bill Vol. 1", "Kill Bill Vol. 2"]
+
+
 def test_franchise_flag_and_grouping(movies):
     rows = {r["is_franchise"]: r for r in br.franchise_vs_standalone(movies).collect()}
     assert rows[True]["movie_count"] == 2

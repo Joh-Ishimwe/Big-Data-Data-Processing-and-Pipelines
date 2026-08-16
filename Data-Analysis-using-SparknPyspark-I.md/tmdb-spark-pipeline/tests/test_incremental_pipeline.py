@@ -37,7 +37,9 @@ def test_incremental_run_skips_work_when_all_ids_exist(monkeypatch):
     monkeypatch.setattr(inc, "analyse", fake_analyse)
     monkeypatch.setattr(inc.RunMetrics, "flush", fake_flush, raising=False)
 
-    result = inc.run({"env": "test", "spark": {}}, movie_ids=[1, 2, 3])
+    cfg = {"env": "test", "spark": {}, "project_root": "/fake/project",
+           "paths": {"staging": "data/staging"}}
+    result = inc.run(cfg, movie_ids=[1, 2, 3])
 
     assert result["values"]["status"] == "no_new_data"
     assert result["values"]["new_ids"] == 0
@@ -77,7 +79,9 @@ def test_incremental_run_honors_an_explicit_empty_list(monkeypatch):
     monkeypatch.setattr(inc, "analyse", fake_analyse)
     monkeypatch.setattr(inc.RunMetrics, "flush", fake_flush, raising=False)
 
-    result = inc.run({"env": "test", "spark": {}}, movie_ids=[])
+    cfg = {"env": "test", "spark": {}, "project_root": "/fake/project",
+           "paths": {"staging": "data/staging"}}
+    result = inc.run(cfg, movie_ids=[])
 
     assert result["values"]["status"] == "no_new_data"
     assert result["values"]["new_ids"] == 0

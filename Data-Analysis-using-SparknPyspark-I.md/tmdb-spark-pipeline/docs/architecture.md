@@ -1,5 +1,7 @@
 # Architecture
 
+![Pipeline architecture: TMDB API through ingestion, cleaning, validation, staging, KPIs, processed reports, and visualization, with a dead-letter path on ingestion failure and an operations side-channel for logs and metrics](images/architecture.png)
+
 ## The three storage layers
 
 ```

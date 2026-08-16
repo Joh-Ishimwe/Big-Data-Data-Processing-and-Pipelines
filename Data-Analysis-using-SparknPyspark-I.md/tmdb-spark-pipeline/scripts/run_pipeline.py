@@ -10,6 +10,13 @@ to decide whether to alert, so never swallow an error silently.
 """
 from __future__ import annotations
 
+# pyspark 3.5.x's toPandas() (used by every chart in visualization/plots.py)
+# still does `from distutils.version import LooseVersion` internally, and
+# distutils was removed from the standard library in Python 3.12. Importing
+# setuptools activates its bundled distutils shim -- this must happen before
+# anything calls toPandas(), so it's the very first thing this script does.
+import setuptools  # noqa: F401,E402
+
 import argparse
 import sys
 from pathlib import Path
@@ -18,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.monitoring.logging import get_logger, setup_logging  # noqa: E402
 from src.pipelines import daily_pipeline, incremental_pipeline  # noqa: E402
-from src.utils.config import load_config  # noqa: E402
+from src.utils.config import load_config, project_path  # noqa: E402
 
 
 def main() -> int:
@@ -30,9 +37,15 @@ def main() -> int:
     args = parser.parse_args()
 
     cfg = load_config(args.env)
+    log_file = cfg["logging"]["file"]
     setup_logging(level=cfg["logging"]["level"],
-                  log_file=cfg["logging"]["file"],
-                  as_json=cfg["logging"]["json"])
+                  # Anchored to the project root, not the current working
+                  # directory -- otherwise `cd scripts && python run_pipeline.py`
+                  # would silently write to scripts/logs/ instead of logs/.
+                  log_file=project_path(cfg, log_file) if log_file else None,
+                  as_json=cfg["logging"]["json"],
+                  # .get(): older configs without this key just default to INFO
+                  console_level=cfg["logging"].get("console_level", "INFO"))
     log = get_logger("run_pipeline")
 
     try:
@@ -40,7 +53,10 @@ def main() -> int:
             result = daily_pipeline.run(cfg, skip_ingest=args.skip_ingest)
         else:
             result = incremental_pipeline.run(cfg)
-        log.info("Run summary", extra={"context": result})
+        # DEBUG, not INFO: daily_pipeline/incremental_pipeline already logged
+        # their own short "finished successfully in Xs" summary -- this is
+        # the same data again, kept in full in the file.
+        log.debug("Run summary", extra={"context": result})
         return 0
     except Exception:  # noqa: BLE001
         log.error("Run aborted", exc_info=True)

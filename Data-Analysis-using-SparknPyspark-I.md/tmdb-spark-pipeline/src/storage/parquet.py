@@ -58,7 +58,9 @@ def write_parquet(df: DataFrame, path: str, mode: str = "overwrite",
     if partition_by:
         writer = writer.partitionBy(partition_by)
     writer.parquet(path)
-    log.info("Wrote parquet", extra={"context": {"path": path, "mode": mode}})
+    # DEBUG, not INFO: the caller (daily_pipeline.transform) logs one summary
+    # line for the whole stage -- this per-call detail belongs in the file.
+    log.debug("Wrote parquet", extra={"context": {"path": path, "mode": mode}})
     return path
 
 
@@ -69,7 +71,9 @@ def read_parquet(spark: SparkSession, path: str) -> DataFrame:
 def write_report_csv(df: DataFrame, path: str) -> str:
     """Small human-readable outputs (KPI tables) go out as a single CSV."""
     df.coalesce(1).write.mode("overwrite").option("header", True).csv(path)
-    log.info("Wrote csv report", extra={"context": {"path": path}})
+    # DEBUG, not INFO: called once per report (17+ times a run) -- the caller
+    # (daily_pipeline.analyse) logs one roll-up summary line instead.
+    log.debug("Wrote csv report", extra={"context": {"path": path}})
     return path
 
 

@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import random
 import time
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 import requests
@@ -29,7 +31,36 @@ class PermanentAPIError(Exception):
 
 
 class TransientAPIError(Exception):
-    """The request failed for a reason that may disappear on a retry."""
+    """The request failed for a reason that may disappear on a retry.
+
+    retry_after carries a server-suggested wait time (from a 429's
+    Retry-After header) so the backoff loop can honour it instead of
+    guessing.
+    """
+
+    def __init__(self, message: str, retry_after: Optional[float] = None) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
+def _parse_retry_after(value: Optional[str]) -> Optional[float]:
+    """Parse a Retry-After header: either delay-seconds or an HTTP-date.
+
+    Returns None if the header is absent or unparseable — the caller falls
+    back to its own exponential backoff in that case.
+    """
+    if not value:
+        return None
+    value = value.strip()
+    if value.isdigit():
+        return float(value)
+    try:
+        target = parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        return None
+    if target.tzinfo is None:
+        target = target.replace(tzinfo=timezone.utc)
+    return max((target - datetime.now(timezone.utc)).total_seconds(), 0.0)
 
 
 class TMDBClient:
@@ -43,6 +74,11 @@ class TMDBClient:
         self.backoff_base: float = api_cfg["backoff_base"]
         self.backoff_max: float = api_cfg["backoff_max"]
         self.rate_limit_sleep: float = api_cfg.get("rate_limit_sleep", 0.0)
+        # If this many ids in a row exhaust their retries, the API itself is
+        # almost certainly down (bad key, outage) rather than 5 unlucky movies.
+        # Stop hammering it and fail the rest fast instead of retrying each
+        # remaining id to exhaustion one by one.
+        self.circuit_breaker_threshold: int = api_cfg.get("circuit_breaker_threshold", 5)
 
         self.bearer_token = cfg["secrets"].get("bearer_token")
         self.api_key = cfg["secrets"].get("api_key")
@@ -85,7 +121,8 @@ class TMDBClient:
         if resp.status_code in PERMANENT_HTTP_STATUSES:
             raise PermanentAPIError(f"HTTP {resp.status_code} for {url}: {resp.text[:200]}")
         if resp.status_code in TRANSIENT_HTTP_STATUSES:
-            raise TransientAPIError(f"HTTP {resp.status_code} for {url}")
+            retry_after = _parse_retry_after(resp.headers.get("Retry-After"))
+            raise TransientAPIError(f"HTTP {resp.status_code} for {url}", retry_after=retry_after)
         # Unknown code: treat as transient once rather than losing the record.
         raise TransientAPIError(f"Unexpected HTTP {resp.status_code} for {url}")
 
@@ -113,6 +150,10 @@ class TMDBClient:
                     raise
                 wait = min(self.backoff_base * (2 ** (attempt - 1)), self.backoff_max)
                 wait += random.uniform(0, wait * 0.1)
+                if exc.retry_after is not None:
+                    # The server told us exactly how long to wait (e.g. a 429
+                    # rate limit) — that overrides our own guess, never shortens it.
+                    wait = max(wait, exc.retry_after)
                 log.warning("Transient failure, retrying",
                             extra={"context": {"path": path, "attempt": attempt,
                                                "sleep_seconds": round(wait, 2),
@@ -139,26 +180,50 @@ class TMDBClient:
         """Fetch many movies. Returns (successes, failures).
 
         A failure is recorded and the loop continues — a single missing id
-        (like 0) must never abort the run.
+        (like 0) must never abort the run. Duplicate ids are fetched once.
+        If too many ids in a row exhaust their retries, the circuit breaker
+        opens and the rest are skipped rather than retried to exhaustion.
         """
+        ids = list(dict.fromkeys(movie_ids))  # de-dupe, keep first-seen order
+
         ok: List[Dict[str, Any]] = []
         failed: List[Dict[str, Any]] = []
-        for movie_id in movie_ids:
+        consecutive_transient_failures = 0
+        for index, movie_id in enumerate(ids):
+            if consecutive_transient_failures >= self.circuit_breaker_threshold:
+                remaining = ids[index:]
+                log.error(
+                    "Circuit breaker open: aborting remaining fetches",
+                    extra={"context": {"consecutive_failures": consecutive_transient_failures,
+                                       "remaining_ids": remaining}},
+                )
+                failed.extend(
+                    {"movie_id": mid, "reason": "circuit_open",
+                     "error": "Aborted after repeated transient failures"}
+                    for mid in remaining
+                )
+                break
             try:
                 ok.append(self.fetch_movie(movie_id))
+                consecutive_transient_failures = 0
                 log.debug("Fetched movie", extra={"context": {"movie_id": movie_id}})
             except PermanentAPIError as exc:
+                # Specific to this id (e.g. a 404) — not a sign the API itself
+                # is unhealthy, so it does not move the circuit breaker either way.
                 failed.append({"movie_id": movie_id, "reason": "permanent",
                                "error": str(exc)})
-                log.warning("Skipping movie (permanent error)",
-                            extra={"context": {"movie_id": movie_id, "error": str(exc)}})
+                # movie_id is in the message itself, not just the context, so it
+                # survives even where the (long, raw-API-body) context gets
+                # dropped from the console -- see ConsoleFormatter.
+                log.warning(f"Movie {movie_id} not found or rejected by the API",
+                            extra={"context": {"error": str(exc)}})
             except TransientAPIError as exc:
+                consecutive_transient_failures += 1
                 failed.append({"movie_id": movie_id, "reason": "transient_exhausted",
                                "error": str(exc)})
-                log.error("Skipping movie (retries exhausted)",
-                          extra={"context": {"movie_id": movie_id, "error": str(exc)}})
-        log.info("Fetch complete",
-                 extra={"context": {"succeeded": len(ok), "failed": len(failed)}})
+                log.error(f"Movie {movie_id} failed after all retries",
+                          extra={"context": {"error": str(exc)}})
+        log.info(f"Fetched {len(ok)}/{len(ids)} movies")
         return ok, failed
 
     def close(self) -> None:

@@ -1,3 +1,6 @@
+# pyspark 3.5.x's toPandas() still imports distutils, gone from the stdlib
+# since Python 3.12 -- setuptools restores it. See scripts/run_pipeline.py.
+setuptools>=65
 pyspark==3.5.1
 requests==2.32.3
 python-dotenv==1.0.1
