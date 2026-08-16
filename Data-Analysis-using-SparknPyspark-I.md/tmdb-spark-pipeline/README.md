@@ -17,14 +17,18 @@ with PySpark, computes business KPIs, and produces charts and CSV reports.
 | Charts | `src/visualization/plots.py` |
 | Tests | `tests/` |
 
-## Architecture in one line
+## Architecture
+
+![Pipeline architecture: TMDB API through ingestion, cleaning, validation, staging, KPIs, processed reports, and visualization, with a dead-letter path on ingestion failure and an operations side-channel for logs and metrics](docs/images/architecture.png)
 
 ```
 TMDB API -> data/raw (untouched JSON) -> data/staging (clean parquet) -> data/processed (KPI reports) -> docs/figures (charts)
 ```
 
 Each layer is written to disk before the next one starts, so any stage can be
-re-run without repeating the ones before it.
+re-run without repeating the ones before it — see [docs/architecture.md](docs/architecture.md)
+for why, and [docs/pipeline_design.md](docs/pipeline_design.md) for the
+stage-by-stage walkthrough.
 
 ## Setup
 
@@ -69,10 +73,10 @@ API tests fake the HTTP layer.
 
 ## Docs
 
-- `docs/architecture.md` — why the layers are shaped this way
-- `docs/pipeline_design.md` — stage-by-stage walkthrough and failure handling
-- `docs/data_dictionary.md` — every column, its type, and its meaning
-- `docs/report_template.md` — skeleton for the final written report
+- [docs/architecture.md](docs/architecture.md) — why the layers are shaped this way
+- [docs/pipeline_design.md](docs/pipeline_design.md) — stage-by-stage walkthrough and failure handling
+- [docs/data_dictionary.md](docs/data_dictionary.md) — every column, its type, and its meaning
+- [docs/report_template.md](docs/report_template.md) — skeleton for the final written report
 
 ## Notes / known limitations
 
