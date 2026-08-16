@@ -3,7 +3,14 @@ from __future__ import annotations
 
 import pytest
 
-from src.utils.config import ConfigError, load_config, resolve_path
+from src.utils.config import ConfigError, load_config, project_path, resolve_path
+
+
+def test_project_path_anchors_to_project_root_not_cwd(tmp_path):
+    """A relative path must resolve the same way no matter the caller's cwd."""
+    cfg = {"project_root": str(tmp_path)}
+
+    assert project_path(cfg, "logs/pipeline.log") == str(tmp_path / "logs" / "pipeline.log")
 
 
 def test_resolve_path_joins_relative_paths(tmp_path):

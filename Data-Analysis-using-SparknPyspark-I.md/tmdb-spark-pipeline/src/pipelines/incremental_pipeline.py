@@ -11,7 +11,7 @@ from typing import Any, Dict, List
 from src.monitoring.logging import get_logger
 from src.monitoring.metrics import RunMetrics
 from src.pipelines.daily_pipeline import analyse, ingest, transform
-from src.utils.config import resolve_path
+from src.utils.config import project_path, resolve_path
 from src.utils.constants import MOVIE_IDS
 from src.utils.helpers import build_spark, new_run_id
 
@@ -54,5 +54,6 @@ def run(cfg: Dict[str, Any], movie_ids: List[int] | None = None) -> Dict[str, An
         log.error("Incremental pipeline failed", exc_info=True)
         raise
     finally:
-        metrics.flush()
+        # Anchored to the project root -- see project_path()'s docstring for why.
+        metrics.flush(directory=project_path(cfg, "logs"))
         spark.stop()

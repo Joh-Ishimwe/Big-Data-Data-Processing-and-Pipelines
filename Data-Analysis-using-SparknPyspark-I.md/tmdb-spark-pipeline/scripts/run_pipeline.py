@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.monitoring.logging import get_logger, setup_logging  # noqa: E402
 from src.pipelines import daily_pipeline, incremental_pipeline  # noqa: E402
-from src.utils.config import load_config  # noqa: E402
+from src.utils.config import load_config, project_path  # noqa: E402
 
 
 def main() -> int:
@@ -37,8 +37,12 @@ def main() -> int:
     args = parser.parse_args()
 
     cfg = load_config(args.env)
+    log_file = cfg["logging"]["file"]
     setup_logging(level=cfg["logging"]["level"],
-                  log_file=cfg["logging"]["file"],
+                  # Anchored to the project root, not the current working
+                  # directory -- otherwise `cd scripts && python run_pipeline.py`
+                  # would silently write to scripts/logs/ instead of logs/.
+                  log_file=project_path(cfg, log_file) if log_file else None,
                   as_json=cfg["logging"]["json"],
                   # .get(): older configs without this key just default to INFO
                   console_level=cfg["logging"].get("console_level", "INFO"))

@@ -55,9 +55,22 @@ def load_config(env: str | None = None) -> Dict[str, Any]:
     return cfg
 
 
+def project_path(cfg: Dict[str, Any], relative: str) -> str:
+    """Anchor a relative path to the project root.
+
+    Without this, a relative path (e.g. 'logs/pipeline.log') resolves against
+    whatever directory the script happened to be *run* from -- cd into
+    scripts/ and run `python run_pipeline.py` and the log file silently ends
+    up in scripts/logs/ instead of the project's logs/. Every configured
+    path should go through this (or resolve_path, below) rather than being
+    used as-is.
+    """
+    return str(Path(cfg["project_root"]) / relative)
+
+
 def resolve_path(cfg: Dict[str, Any], key: str) -> str:
     """Turn a configured path into an absolute one (unless it is a URI like s3a://)."""
     raw = cfg["paths"][key]
     if "://" in raw:
         return raw
-    return str(Path(cfg["project_root"]) / raw)
+    return project_path(cfg, raw)

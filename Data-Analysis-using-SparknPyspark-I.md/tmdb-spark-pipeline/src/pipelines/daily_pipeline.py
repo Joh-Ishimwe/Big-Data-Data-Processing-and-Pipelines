@@ -21,7 +21,7 @@ from src.storage.parquet import read_raw_json, write_parquet, write_report_csv
 from src.transformations import business_rules as br
 from src.transformations.cleaning import clean_movies
 from src.transformations.validation import validate_clean_movies
-from src.utils.config import resolve_path
+from src.utils.config import project_path, resolve_path
 from src.utils.constants import MOVIE_IDS
 from src.utils.helpers import build_spark, new_run_id
 from src.visualization import plots
@@ -132,5 +132,6 @@ def run(cfg: Dict[str, Any], skip_ingest: bool = False) -> Dict[str, Any]:
                   extra={"context": {"run_id": metrics.run_id}})
         raise
     finally:
-        metrics.flush()
+        # Anchored to the project root -- see project_path()'s docstring for why.
+        metrics.flush(directory=project_path(cfg, "logs"))
         spark.stop()
