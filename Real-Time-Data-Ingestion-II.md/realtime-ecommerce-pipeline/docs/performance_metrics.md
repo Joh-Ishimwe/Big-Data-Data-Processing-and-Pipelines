@@ -93,6 +93,26 @@ directory. A from-cold-start measurement would likely be lower; treat this
 as an honest upper bound for the project's current state, not a proven
 steady-state number.
 
+### After optimization
+
+Two changes, then the same measurement again, folder cleared:
+
+- `shuffle_partitions` 8 -> 2 in `config/dev.yaml` -- batches here are a few
+  hundred rows; 8 partitions meant 8 mostly-empty tasks per aggregate batch.
+- Raw-event writes coalesced to 2 partitions before `foreachPartition` --
+  fewer Postgres connections opened per batch at this data volume.
+
+| Metric | Before | After |
+|---|---|---|
+| Throughput | 31.4 rows/s | 38.1 rows/s |
+| Avg latency | 39.6 s | 33.9 s |
+| Max latency | 125.0 s | 117.3 s |
+
+Avg latency and throughput both improved. Max latency is still high in this
+run -- expected, since it followed a checkpoint reset (fresh batch_id 0), and
+the JVM/JDBC-driver cold-start cost for the first batch gets counted in the
+5-minute latency window. Not yet re-measured from a fully settled state.
+
 **Why "avg batch duration < trigger interval" is the number that matters.** If
 a batch takes longer than the interval between triggers, the next batch starts
 late, the backlog grows, and latency climbs without limit until the job dies.
