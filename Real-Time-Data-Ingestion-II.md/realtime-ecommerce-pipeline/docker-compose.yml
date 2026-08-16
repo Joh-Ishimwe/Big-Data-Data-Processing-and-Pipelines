@@ -39,6 +39,12 @@ services:
   pipeline:
     build: .
     container_name: ecommerce_pipeline
+    # A DB outage longer than the write retry budget (config/dev.yaml) makes
+    # the job exit rather than hang forever -- see docs/test_cases.md TC-08.
+    # This restarts it automatically instead of needing a manual
+    # `docker compose up -d pipeline`. Safe because writes are idempotent and
+    # checkpoints resume rather than reprocess (TC-06, TC-07).
+    restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
