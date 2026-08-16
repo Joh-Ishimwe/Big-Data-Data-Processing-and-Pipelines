@@ -52,7 +52,8 @@ below by running in a container with a known-good JDK and Python, regardless
 of what's installed on your machine:
 
 ```bash
-docker compose run --rm pipeline
+docker compose run --rm pipeline                                                   # incremental (default)
+docker compose run --rm pipeline python3 scripts/run_pipeline.py --env dev --mode daily  # full refetch
 ```
 
 **Or directly**, once Setup above is done:
