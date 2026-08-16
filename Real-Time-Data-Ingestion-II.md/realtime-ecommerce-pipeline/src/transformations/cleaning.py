@@ -111,18 +111,3 @@ def split_valid_invalid(df: DataFrame) -> Tuple[DataFrame, DataFrame]:
     valid = df.filter(F.col("reject_reason").isNull()).drop("reject_reason")
     invalid = df.filter(F.col("reject_reason").isNotNull())
     return valid, invalid
-
-
-def deduplicate(df: DataFrame, watermark_delay: str = "2 minutes") -> DataFrame:
-    """Drop repeat event_ids seen within the watermark window.
-
-    dropDuplicates on a stream keeps every seen key in state forever unless you
-    give it a watermark -- memory grows without bound and the job eventually
-    dies. The watermark tells Spark: after this much time, forget old keys.
-
-    This handles duplicates WITHIN the stream. Duplicates caused by a batch
-    being retried after failure are handled separately, by the ON CONFLICT
-    clause on the database side.
-    """
-    return (df.withWatermark("event_timestamp", watermark_delay)
-              .dropDuplicates(["event_id", "event_timestamp"]))
