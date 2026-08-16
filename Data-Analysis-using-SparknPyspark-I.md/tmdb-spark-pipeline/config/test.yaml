@@ -16,7 +16,7 @@ spark:
   app_name: "tmdb-test"
   master: "local[*]"      # run Spark on this machine, all CPU cores
   shuffle_partitions: 8   # low number = right for tiny local data
-  log_level: "WARN"
+  log_level: "ERROR"      # keep Spark's own JVM-side logging out of test output
 
 paths:
   raw: "data/raw"

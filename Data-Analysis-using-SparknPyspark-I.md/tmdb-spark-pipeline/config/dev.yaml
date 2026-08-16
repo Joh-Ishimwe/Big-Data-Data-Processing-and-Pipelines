@@ -16,7 +16,10 @@ spark:
   app_name: "tmdb-dev"
   master: "local[*]"      # run Spark on this machine, all CPU cores
   shuffle_partitions: 8   # low number = right for tiny local data
-  log_level: "WARN"
+  # ERROR, not WARN: Spark's own JVM-side logging (winutils, native-hadoop-lib,
+  # GC tuning tips, ...) is separate from this project's logging and bypasses
+  # the console/file split entirely -- WARN floods the terminal with it.
+  log_level: "ERROR"
 
 paths:
   raw: "data/raw"
