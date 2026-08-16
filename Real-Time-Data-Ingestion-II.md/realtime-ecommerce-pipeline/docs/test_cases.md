@@ -201,9 +201,13 @@ manually restarted with `docker compose up -d pipeline`.
 Good news: duplicate count after the crash and restart was still **0** -- the
 idempotent design meant the crash caused no data corruption, only downtime.
 
-**Pass / Fail** -- **Fail** (partial -- no data loss/duplication, but the
-pipeline does not survive an outage longer than its retry budget without
-manual intervention; no restart policy is set on the `pipeline` service)
+**Fix applied**: added `restart: unless-stopped` to the `pipeline` service in
+`docker-compose.yml`. Retested the same scenario (stop postgres 35s, well
+past the retry budget): the container crashed and Docker restarted it
+automatically, with no manual command. After postgres came back, ingestion
+resumed and duplicate count stayed at **0**.
+
+**Pass / Fail** -- **Pass** (after fix; see above)
 
 ---
 
@@ -292,8 +296,8 @@ pass/fail against the documented targets.
 - No test for PostgreSQL running out of disk.
 - No test for a schema change in the incoming CSV (a new column would be
   ignored by the explicit schema -- arguably correct, but untested).
-- TC-08 revealed the pipeline has no auto-restart on crash -- a real gap, not
-  originally called out in this plan.
+- TC-08 revealed the pipeline had no auto-restart on crash -- fixed with
+  `restart: unless-stopped`, retested, now passes.
 - TC-10's crash-adjacent aggregate discrepancy (see above) is a new finding,
   not previously tracked as a known limitation.
 - No load test above ~50,000 rows (backlog test in TC-11 was ~50,000).
