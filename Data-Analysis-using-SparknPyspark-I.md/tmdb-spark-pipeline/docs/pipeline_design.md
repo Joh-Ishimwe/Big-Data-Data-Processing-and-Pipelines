@@ -17,7 +17,18 @@ Failure handling, in the order the code checks it:
 
 Backoff waits 1s, 2s, 4s, 8s..., capped, plus up to 10% random jitter. The
 jitter matters when many workers retry at once: without it they all wake at the
-same instant and knock the server over again ("thundering herd").
+same instant and knock the server over again ("thundering herd"). If a
+transient response carries a `Retry-After` header (seconds or an HTTP-date),
+that value is used as a floor over the backoff instead of being ignored — the
+server is telling us exactly how long to wait, not guessing.
+
+`fetch_many()` also runs a circuit breaker: if `circuit_breaker_threshold`
+(config, per environment) ids in a row exhaust their retries, the rest of the
+batch is skipped immediately instead of each retrying to exhaustion in turn.
+That distinguishes "the API itself is down" (one clear signal, fast) from "a
+few unlucky movies failed" (which keeps going normally). A one-off permanent
+failure (a 404) does not count toward or reset that streak — it says nothing
+about whether the API is healthy.
 
 Movie id `0` is in the required list and does not exist. That is deliberate:
 it forces the pipeline to prove it survives a 404. The failure is written to
@@ -59,6 +70,11 @@ finds it until a decision has been made on the bad numbers.
 best/worst tables. It takes a metric, a direction, and optional floors on budget
 and vote count. It drops nulls first — otherwise a film with unknown revenue
 would win "lowest revenue", which is a classic silent bug.
+
+`required_searches()` names the two specific lookups the brief asks for
+(Bruce Willis Sci-Fi/Action films; Uma Thurman films directed by Tarantino) on
+top of the generic `search_by_cast_and_genres` / `search_by_cast_and_director`
+helpers, and the pipeline writes each to `data/processed/searches/`.
 
 Aggregations use `explode()` where a row holds a packed list: one film with
 `"Action|Sci-Fi"` becomes two rows, one per genre, so `groupBy("genre")` works.
