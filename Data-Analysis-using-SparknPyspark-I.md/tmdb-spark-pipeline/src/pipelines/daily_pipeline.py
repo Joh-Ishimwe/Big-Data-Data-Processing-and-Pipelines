@@ -32,7 +32,9 @@ log = get_logger(__name__)
 def ingest(cfg: Dict[str, Any], metrics: RunMetrics,
            movie_ids: Optional[List[int]] = None) -> str:
     """Stage 1 — pull from the API, land untouched JSON in the raw zone."""
-    movie_ids = movie_ids or MOVIE_IDS
+    # `or` would treat an intentionally empty list the same as "not passed"
+    # and silently fall back to fetching everything — check for None instead.
+    movie_ids = MOVIE_IDS if movie_ids is None else movie_ids
     raw_dir = resolve_path(cfg, "raw")
     run_date = date.today().isoformat()
 
