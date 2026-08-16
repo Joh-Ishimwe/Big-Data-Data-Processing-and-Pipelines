@@ -4,6 +4,8 @@ version = "0.1.0"
 description = "TMDB movie data pipeline and KPI analysis built with PySpark"
 requires-python = ">=3.10"
 dependencies = [
+    # Restores distutils for pyspark's toPandas() -- see scripts/run_pipeline.py
+    "setuptools>=65",
     "pyspark==3.5.1",
     "requests==2.32.3",
     "python-dotenv==1.0.1",

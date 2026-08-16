@@ -10,6 +10,13 @@ to decide whether to alert, so never swallow an error silently.
 """
 from __future__ import annotations
 
+# pyspark 3.5.x's toPandas() (used by every chart in visualization/plots.py)
+# still does `from distutils.version import LooseVersion` internally, and
+# distutils was removed from the standard library in Python 3.12. Importing
+# setuptools activates its bundled distutils shim -- this must happen before
+# anything calls toPandas(), so it's the very first thing this script does.
+import setuptools  # noqa: F401,E402
+
 import argparse
 import sys
 from pathlib import Path
