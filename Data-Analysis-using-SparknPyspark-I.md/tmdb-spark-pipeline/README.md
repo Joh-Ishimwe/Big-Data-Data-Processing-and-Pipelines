@@ -42,15 +42,20 @@ pip install -r requirements.txt
 cp .env.example .env      # then paste your TMDB token into .env
 ```
 
-You need Java 8/11/17 installed for Spark. Check with `java -version`.
-
-**Windows, tested with:** Python 3.12, JDK 21 (Java 24+ breaks Hadoop on
-Spark 3.5.x), and `winutils.exe`/`hadoop.dll` on `HADOOP_HOME` (required for
-local file writes). If another Spark install already sets `SPARK_HOME`,
-unset it for this project so PySpark uses the pinned `pyspark==3.5.1`
-instead.
+You need Java 8/11/17 installed for Spark. Check with `java -version`. Or
+skip all of that — see [Challenges](#challenges) below.
 
 ## Run it
+
+**Recommended: Docker** — sidesteps every issue in [Challenges](#challenges)
+below by running in a container with a known-good JDK and Python, regardless
+of what's installed on your machine:
+
+```bash
+docker compose run --rm pipeline
+```
+
+**Or directly**, once Setup above is done:
 
 ```bash
 python scripts/run_pipeline.py --env dev                 # full run
@@ -86,6 +91,40 @@ API tests fake the HTTP layer.
 - [docs/pipeline_design.md](docs/pipeline_design.md) — stage-by-stage walkthrough and failure handling
 - [docs/data_dictionary.md](docs/data_dictionary.md) — every column, its type, and its meaning
 - [docs/report.md](docs/report.md) — the final written report: findings, methodology, conclusions
+- [Challenges](#challenges) — real environment/version issues hit while setting this up, and how Docker avoids them
+
+## Challenges
+
+Getting this running directly on a Windows host (no container) surfaced
+several real package/environment incompatibilities, each one a genuine
+version mismatch, not a code bug:
+
+- **Python version vs. prebuilt wheels** — a brand-new Python release had no
+  prebuilt `matplotlib`/`numpy` wheels yet, forcing a from-source build that
+  needs an MSVC compiler most machines don't have installed. Fixed by using
+  Python 3.12 instead.
+- **JDK version vs. Spark 3.5.1** — JDK 24+ permanently removed the Security
+  Manager, which breaks Hadoop's `UserGroupInformation` (used even in plain
+  local mode) with `UnsupportedOperationException: getSubject is not
+  supported`. Fixed by using JDK 17/21.
+- **A different Spark install already on `SPARK_HOME`** — PySpark silently
+  launched *that* version's JVM instead of the one matching the pinned
+  `pyspark==3.5.1`, failing with a Py4J constructor mismatch. Fixed by
+  unsetting `SPARK_HOME` for this project.
+- **Missing `winutils.exe`/`hadoop.dll`** — Windows-only: local parquet/CSV
+  writes fail without Hadoop's native file-access shim available on
+  `HADOOP_HOME`.
+- **`distutils` removed from Python 3.12** — pyspark's own `toPandas()`
+  (used by every chart) still imports it internally. Fixed by importing
+  `setuptools` (which restores it) first thing in `scripts/run_pipeline.py`.
+
+**Docker solves all five of these at once.** The `Dockerfile`/
+`docker-compose.yml` in this repo build a container from a known-good JDK 17
+base image with its own isolated Python — none of the host's Java, Python,
+or Spark installs matter once you're inside it. Verified directly: `docker
+compose run --rm pipeline` ran the full pipeline successfully on the very
+first attempt, with none of the setup above. That's why it's the
+recommended way to run this project.
 
 ## Notes / known limitations
 
