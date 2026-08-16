@@ -78,4 +78,6 @@ API tests fake the HTTP layer.
 
 - `coalesce(1)` on writes is fine at this data size and must be removed at scale.
 - `data/processed` is fully overwritten each run — no history is kept yet.
-- TMDB rate limits are handled by backoff, not by a token bucket.
+- TMDB rate limits are handled by backoff (honoring `Retry-After` when the API
+  sends one) plus a circuit breaker that gives up on the batch after too many
+  consecutive transient failures — still not a token bucket.
