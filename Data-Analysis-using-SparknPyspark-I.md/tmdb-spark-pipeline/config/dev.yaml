@@ -25,6 +25,8 @@ paths:
   figures: "docs/figures"
 
 logging:
-  level: "DEBUG"
+  level: "DEBUG"          # full detail goes to the file
+  console_level: "INFO"   # the terminal stays short — DEBUG lines (e.g. one
+                          # per movie fetched) show up in the file, not here
   file: "logs/pipeline.log"
   json: true

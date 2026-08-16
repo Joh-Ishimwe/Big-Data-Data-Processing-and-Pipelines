@@ -32,7 +32,9 @@ def main() -> int:
     cfg = load_config(args.env)
     setup_logging(level=cfg["logging"]["level"],
                   log_file=cfg["logging"]["file"],
-                  as_json=cfg["logging"]["json"])
+                  as_json=cfg["logging"]["json"],
+                  # .get(): older configs without this key just default to INFO
+                  console_level=cfg["logging"].get("console_level", "INFO"))
     log = get_logger("run_pipeline")
 
     try:
