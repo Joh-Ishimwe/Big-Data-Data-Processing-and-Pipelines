@@ -212,16 +212,18 @@ class TMDBClient:
                 # is unhealthy, so it does not move the circuit breaker either way.
                 failed.append({"movie_id": movie_id, "reason": "permanent",
                                "error": str(exc)})
-                log.warning("Skipping movie (permanent error)",
-                            extra={"context": {"movie_id": movie_id, "error": str(exc)}})
+                # movie_id is in the message itself, not just the context, so it
+                # survives even where the (long, raw-API-body) context gets
+                # dropped from the console -- see ConsoleFormatter.
+                log.warning(f"Movie {movie_id} not found or rejected by the API",
+                            extra={"context": {"error": str(exc)}})
             except TransientAPIError as exc:
                 consecutive_transient_failures += 1
                 failed.append({"movie_id": movie_id, "reason": "transient_exhausted",
                                "error": str(exc)})
-                log.error("Skipping movie (retries exhausted)",
-                          extra={"context": {"movie_id": movie_id, "error": str(exc)}})
-        log.info("Fetch complete",
-                 extra={"context": {"succeeded": len(ok), "failed": len(failed)}})
+                log.error(f"Movie {movie_id} failed after all retries",
+                          extra={"context": {"error": str(exc)}})
+        log.info(f"Fetched {len(ok)}/{len(ids)} movies")
         return ok, failed
 
     def close(self) -> None:
