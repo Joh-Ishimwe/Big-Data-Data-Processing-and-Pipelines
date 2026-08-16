@@ -30,8 +30,20 @@ log = get_logger(__name__)
 
 
 def ingest(cfg: Dict[str, Any], metrics: RunMetrics,
-           movie_ids: Optional[List[int]] = None) -> str:
-    """Stage 1 — pull from the API, land untouched JSON in the raw zone."""
+           movie_ids: Optional[List[int]] = None,
+           allow_empty: bool = False) -> Optional[str]:
+    """Stage 1 — pull from the API, land untouched JSON in the raw zone.
+
+    allow_empty=False (the daily-run default): zero records out of the full
+    id list means something is badly wrong (API down, bad key) -- abort loudly
+    rather than write nothing and let later stages fail more confusingly.
+
+    allow_empty=True (used by the incremental run): the ids being fetched
+    here are only the ones missing from staging, which can be *just* a
+    permanently-invalid id (like 0) that will never make it into staging and
+    so looks "missing" forever. Zero records in that case isn't a systemic
+    failure, it's "nothing new to add" -- return None instead of raising.
+    """
     # `or` would treat an intentionally empty list the same as "not passed"
     # and silently fall back to fetching everything — check for None instead.
     movie_ids = MOVIE_IDS if movie_ids is None else movie_ids
@@ -46,6 +58,8 @@ def ingest(cfg: Dict[str, Any], metrics: RunMetrics,
     metrics.incr("movies_failed", len(failures))
 
     if not records:
+        if allow_empty:
+            return None
         raise RuntimeError("Ingestion returned zero records; aborting run.")
 
     path = write_raw_json(records, raw_dir, run_date)

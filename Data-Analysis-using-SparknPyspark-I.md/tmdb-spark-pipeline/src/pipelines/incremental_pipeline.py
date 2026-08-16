@@ -44,7 +44,16 @@ def run(cfg: Dict[str, Any], movie_ids: List[int] | None = None) -> Dict[str, An
             log.info("Nothing new to fetch; skipping the rest of the run")
             return metrics.as_dict()
 
-        raw_path = ingest(cfg, metrics, movie_ids=todo)
+        # allow_empty=True: `todo` can be nothing but a permanently-invalid id
+        # (e.g. 0) that will never land in staging and so looks "missing"
+        # every run -- that's not a systemic failure, just nothing to add.
+        raw_path = ingest(cfg, metrics, movie_ids=todo, allow_empty=True)
+        if raw_path is None:
+            metrics.set("status", "no_new_data")
+            log.info("No new movies could be fetched (remaining ids are "
+                     "likely invalid); nothing to add")
+            return metrics.as_dict()
+
         transform(cfg, metrics, spark, raw_path)
         analyse(cfg, metrics, spark, staging_path)
         metrics.set("status", "success")
