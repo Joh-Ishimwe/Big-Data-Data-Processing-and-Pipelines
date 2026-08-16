@@ -13,7 +13,10 @@ generator:
 spark:
   app_name: "ecommerce-streaming-dev"
   master: "local[*]"
-  shuffle_partitions: 8
+  # Batches here are a few hundred rows -- 8 shuffle partitions means 8 mostly
+  # empty tasks for the aggregate's windowed groupBy. 2 is right-sized for
+  # this volume; raise it back if batches grow into the thousands.
+  shuffle_partitions: 2
   log_level: "WARN"
   # Downloaded automatically on first run; needs internet once.
   jdbc_package: "org.postgresql:postgresql:42.7.3"
