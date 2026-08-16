@@ -3,6 +3,9 @@
 An end-to-end data pipeline that pulls movie data from the TMDB API, cleans it
 with PySpark, computes business KPIs, and produces charts and CSV reports.
 
+See [docs/report.md](docs/report.md) for the full write-up of findings,
+methodology, and conclusions from an actual run.
+
 ## What this project demonstrates
 
 | Concern | Where it lives |
@@ -76,7 +79,7 @@ API tests fake the HTTP layer.
 - [docs/architecture.md](docs/architecture.md) — why the layers are shaped this way
 - [docs/pipeline_design.md](docs/pipeline_design.md) — stage-by-stage walkthrough and failure handling
 - [docs/data_dictionary.md](docs/data_dictionary.md) — every column, its type, and its meaning
-- [docs/report_template.md](docs/report_template.md) — skeleton for the final written report
+- [docs/report.md](docs/report.md) — the final written report: findings, methodology, conclusions
 
 ## Notes / known limitations
 
