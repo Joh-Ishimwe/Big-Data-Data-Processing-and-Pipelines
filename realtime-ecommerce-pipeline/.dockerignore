@@ -1,0 +1,41 @@
+# Secrets -- never bake real credentials into an image layer. Credentials
+# reach the container via docker-compose.yml's env_file: (real env vars at
+# container start), not this file.
+.env
+*.pem
+postgres_connection_details.txt
+
+# Local data/logs/state -- volumes provide these at runtime; data/samples/ is
+# the exception, needed by tests inside the image.
+data/raw/incoming/*
+data/raw/archive/*
+data/raw/quarantine/*
+data/checkpoints/*
+!data/samples/*
+logs/*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+# Git / IDE / OS
+.git/
+.gitignore
+.vscode/
+.idea/
+.DS_Store
+
+# Spark
+spark-warehouse/
+metastore_db/
+derby.log
+jars/*.jar
+
+# Docs / notebooks -- not needed at runtime
+docs/
+notebooks/

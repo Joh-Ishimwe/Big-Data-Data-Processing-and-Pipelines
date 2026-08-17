@@ -1,0 +1,74 @@
+# The whole pipeline, containerized -- one entry point, no local Spark/Java/
+# Hadoop setup required.
+#   docker compose up --build          run everything: postgres + pipeline
+#   docker compose up -d --build       same, detached
+#   docker compose logs -f pipeline    follow the generator + Spark job's logs
+#   docker compose down                stop everything (keeps data + postgres volume)
+#   docker compose down -v             stop and delete the postgres volume too
+#
+# To run only Postgres (e.g. for the app running locally in a venv instead):
+#   docker compose up -d postgres
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ecommerce_postgres
+    environment:
+      POSTGRES_DB: ecommerce
+      POSTGRES_USER: pipeline_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_in_real_life}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Anything in this folder runs automatically the first time the container
+      # starts with an empty data volume -- so the schema is created for you.
+      - ./sql/postgres_setup.sql:/docker-entrypoint-initdb.d/01_setup.sql:ro
+    healthcheck:
+      # Nothing should try to connect until this passes.
+      test: ["CMD-SHELL", "pg_isready -U pipeline_user -d ecommerce"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # The whole pipeline in one container: run_pipeline.py starts the event
+  # generator on a background thread and the Spark streaming job on the main
+  # thread. POSTGRES_HOST is overridden to the Compose service name -- inside
+  # the Docker network "localhost" would mean this container itself, not the
+  # postgres one.
+  pipeline:
+    build: .
+    container_name: ecommerce_pipeline
+    # A DB outage longer than the write retry budget (config/dev.yaml) makes
+    # the job exit rather than hang forever -- see docs/test_cases.md TC-08.
+    # This restarts it automatically instead of needing a manual
+    # `docker compose up -d pipeline`. Safe because writes are idempotent and
+    # checkpoints resume rather than reprocess (TC-06, TC-07).
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      APP_ENV: dev
+      POSTGRES_HOST: postgres
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    # Dockerfile's CMD already runs scripts/run_pipeline.py --env dev; spelled
+    # out here too so `docker compose ps` and logs are self-explanatory.
+    command: ["python3", "scripts/run_pipeline.py", "--env", "dev"]
+
+  # Optional web UI for browsing the tables: http://localhost:8080
+  adminer:
+    image: adminer:latest
+    container_name: ecommerce_adminer
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:
