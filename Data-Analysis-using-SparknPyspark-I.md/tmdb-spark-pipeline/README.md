@@ -20,6 +20,47 @@ methodology, and conclusions from an actual run.
 | Charts | `src/visualization/plots.py` |
 | Tests | `tests/` |
 
+## Repository structure
+
+```text
+tmdb-spark-pipeline/
+├── config/                     # environment config files (dev/prod/test)
+│   ├── dev.yaml
+│   ├── prod.yaml
+│   └── test.yaml
+├── data/
+│   ├── raw/                    # untouched TMDB API responses
+│   ├── staging/                # cleaned parquet tables
+│   ├── processed/              # KPI CSV outputs and analytics tables
+│   └── samples/                # small fixture data for offline tests
+├── docs/
+│   ├── architecture.md
+│   ├── data_dictionary.md
+│   ├── pipeline_design.md
+│   ├── report.md
+│   └── figures/                # generated charts
+├── logs/                       # pipeline logs and run metrics
+├── scripts/
+│   ├── fetch_sample.py
+│   └── run_pipeline.py         # main entry point
+├── src/
+│   ├── ingestion/              # API + file ingestion code
+│   ├── monitoring/             # logging and metrics
+│   ├── pipelines/              # orchestration layers
+│   ├── storage/                # parquet and CSV writers/readers
+│   ├── transformations/        # cleaning, validation, KPI logic
+│   ├── utils/                  # config, constants, helpers
+│   ├── visualization/          # Matplotlib chart generation
+│   └── __init__.py
+├── tests/                      # unit and integration tests
+├── docker-compose.yml
+├── Dockerfile
+├── pyproject.toml
+├── requirements.txt
+├── README.md
+└── .env.example                # example env file for TMDB credentials
+```
+
 ## Architecture
 
 ![Pipeline architecture: TMDB API through ingestion, cleaning, validation, staging, KPIs, processed reports, and visualization, with a dead-letter path on ingestion failure and an operations side-channel for logs and metrics](docs/images/architecture.png)
