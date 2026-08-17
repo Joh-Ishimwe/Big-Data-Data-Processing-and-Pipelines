@@ -5,8 +5,8 @@ a standalone project with its own README, tests, and docs.
 
 | Project | Pattern | Stack | Tests |
 |---|---|---|---|
-| [`tmdb-spark-pipeline/`](./Data-Analysis-using-SparknPyspark-I.md/tmdb-spark-pipeline) | Batch | PySpark, TMDB API, Parquet, Matplotlib | 24 passing |
-| [`realtime-ecommerce-pipeline/`](./Real-Time-Data-Ingestion-II.md/realtime-ecommerce-pipeline) | Streaming | Spark Structured Streaming, PostgreSQL, Docker | 37 passing |
+| [`tmdb-spark-pipeline/`](./tmdb-spark-pipeline) | Batch | PySpark, TMDB API, Parquet, Matplotlib | 49 passing |
+| [`realtime-ecommerce-pipeline/`](./realtime-ecommerce-pipeline) | Streaming | Spark Structured Streaming, PostgreSQL, Docker | 38 passing |
 
 ---
 
@@ -21,7 +21,7 @@ permanent (404 — never retry) or transient (5xx, timeout — retry with backof
 and one bad record never kills the run.
 
 ```bash
-cd Data-Analysis-using-SparknPyspark-I.md/tmdb-spark-pipeline
+cd tmdb-spark-pipeline
 pip install -r requirements.txt
 cp .env.example .env          # add your TMDB token
 python scripts/run_pipeline.py --env dev
@@ -39,13 +39,13 @@ storage. Also covers event time vs processing time, watermarks, and checkpoint
 recovery.
 
 ```bash
-cd Real-Time-Data-Ingestion-II.md/realtime-ecommerce-pipeline
+cd realtime-ecommerce-pipeline
 pip install -r requirements.txt
 cp .env.example .env          # set POSTGRES_PASSWORD
 docker compose up -d postgres
 
-python data_generator.py                    # terminal 1
-python spark_streaming_to_postgres.py       # terminal 2
+python scripts/data_generator.py                    # terminal 1
+python scripts/spark_streaming_to_postgres.py       # terminal 2
 ```
 
 ---
@@ -62,6 +62,10 @@ scripts/      CLI entry points
 docs/         architecture, data dictionary, design notes
 notebooks/    exploration only, never the pipeline itself
 ```
+
+`realtime-ecommerce-pipeline/src/` numbers those same six folders
+(`_01_utils` … `_06_monitoring`) in data-flow order, so reading top to bottom
+is reading the pipeline start to end — see that project's own README.
 
 - **Timeouts on every network and database call.** A call without one can hang
   forever.
