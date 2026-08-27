@@ -24,7 +24,7 @@ where this issue doesn't occur. See `user_guide.md` Troubleshooting.
 
 | File | Tests | What it protects |
 |---|---|---|
-| `test_generator.py` | 7 | CSV shape, reproducible seeds, no leftover `.tmp_` files, dirty-rate control |
+| `test_generator.py` | 7 | CSV shape, reproducible seeds, no leftover staging files, dirty-rate control |
 | `test_data_generator_cli.py` | 1 | The CLI wrapper forwards its arguments correctly |
 | `test_cleaning.py` | 15 | Every corruption type is caught with the right reason; types cast; revenue rules |
 | `test_business_rules.py` | 4 | Event-time windowing, revenue sums, null handling, window boundaries |
@@ -40,8 +40,8 @@ to be broken and least likely to be noticed:
 - `test_checkpoint_prevents_reprocessing` -- starts a stream, stops it, restarts
   it against the same files and checkpoint, and asserts the row count did not
   move.
-- `test_partial_file_is_ignored_until_renamed` -- writes a `.tmp_` file and
-  asserts the stream ignores it.
+- `test_partial_file_is_ignored_until_renamed` -- drops a dotfile straight
+  into the watched folder and asserts the stream ignores it.
 
 ---
 
@@ -52,11 +52,11 @@ to be broken and least likely to be noticed:
 **Steps** -- inspected `data/raw/incoming/` while the `pipeline` container ran.
 
 **Expected** -- files named `events_<timestamp>.csv`; header plus rows; the
-11 columns are `event_id ... event_timestamp`; no `.tmp_` files remain.
+11 columns are `event_id ... event_timestamp`; nothing left in `staging_dir`.
 
 **Actual** -- Confirmed. Header matches exactly:
 `event_id,user_id,session_id,event_type,product_id,category,price,quantity,country,device,event_timestamp`.
-No `.tmp_` files left behind.
+`data/raw/staging/` empty after every write.
 
 **Pass / Fail** -- **Pass**
 
@@ -126,14 +126,15 @@ below, as expected).
 
 ### TC-05 -- Bad rows are quarantined, not dropped and not fatal
 
-**Steps** -- inspected `data/raw/quarantine/batch_id=*/part-*.csv` during
-normal operation, with `dirty_rate: 0.05` from config.
+**Steps** -- `python scripts/verify_quarantine.py` during normal operation,
+with `dirty_rate: 0.05` from config (quarantine is an Iceberg table,
+partitioned by `reject_reason`).
 
 **Expected** -- Stream does not crash. Rows appear under quarantine with a
 populated `reject_reason`. Good rows from the same files still reach
 `user_events`.
 
-**Actual** -- Quarantine files present with real reasons (`invalid_price`,
+**Actual** -- Quarantine rows present with real reasons (`invalid_price`,
 `unknown_event_type`, etc). Every batch log line satisfies
 `rows_written + rows_quarantined = rows_in` exactly (e.g. 379 + 21 = 400) --
 no rows silently lost. Stream never crashed from bad data.
@@ -302,5 +303,8 @@ pass/fail against the documented targets.
 - TC-10's crash-adjacent aggregate discrepancy (see above) is a new finding,
   not previously tracked as a known limitation.
 - No load test above ~50,000 rows (backlog test in TC-11 was ~50,000).
+- The quarantine table's concurrent-writer safety (two pipeline instances
+  committing at once) wasn't manually forced and observed -- `verify_quarantine.py`
+  proves counting, history, and time travel, not conflict handling itself.
 - `pytest` does not run clean on this Windows host (19/38 failing) -- see
   section A above.

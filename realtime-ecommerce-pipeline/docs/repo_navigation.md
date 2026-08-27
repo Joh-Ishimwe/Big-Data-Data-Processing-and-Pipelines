@@ -12,7 +12,7 @@ This guide makes the project easy to demo and navigate in 5 minutes.
 
 Everything runnable lives in `scripts/`, in run order:
 
-- `scripts/data_generator.py`: required deliverable wrapper for event generation.
+- `scripts/data_generator.py`: first task and required deliverable; creates events and writes CSV files.
 - `scripts/spark_streaming_to_postgres.py`: required deliverable wrapper for streaming to Postgres.
 - `scripts/run_pipeline.py`: one-process entry point (generator thread + Spark streaming) -- what Docker actually runs; not a graded deliverable, both of the above in one command.
 
@@ -23,7 +23,7 @@ pipeline end to end. The leading `_NN` keeps each folder a valid Python
 package name while still sorting and reading in order.
 
 - `src/_01_utils/`: config, schemas, constants, Spark session -- foundation everything else imports.
-- `src/_02_ingestion/generator.py`: creates synthetic e-commerce events and writes CSV files atomically -- where events originate.
+- `src/_02_ingestion/generator.py`: compatibility import for the generator in `scripts/data_generator.py`.
 - `src/_03_transformations/cleaning.py`: type conversion, validation, and quarantine split.
 - `src/_03_transformations/business_rules.py`: event-time windowed metrics.
 - `src/_04_storage/postgres.py`: idempotent writes/upserts into PostgreSQL -- where events land.

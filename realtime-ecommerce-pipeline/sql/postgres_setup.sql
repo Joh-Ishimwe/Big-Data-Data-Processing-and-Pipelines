@@ -28,11 +28,8 @@ CREATE SCHEMA IF NOT EXISTS ecommerce;
 -- ---------------------------------------------------------------------------
 -- 2. Raw event table
 -- ---------------------------------------------------------------------------
--- event_id is the PRIMARY KEY on purpose. Structured Streaming guarantees
--- at-least-once delivery to a foreachBatch sink, which means the same batch
--- can legitimately be written twice after a failure. A unique key plus
--- ON CONFLICT DO NOTHING turns "at least once" into "effectively exactly
--- once" -- this is the single most important design decision in the project.
+-- event_id PRIMARY KEY + ON CONFLICT DO NOTHING turns Structured Streaming's
+-- at-least-once delivery into effectively-exactly-once storage.
 CREATE TABLE IF NOT EXISTS ecommerce.user_events (
     event_id        UUID          PRIMARY KEY,
     user_id         INTEGER       NOT NULL,

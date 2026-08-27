@@ -13,7 +13,11 @@ until you stop it.
 
 ## The components, and why each exists
 
-**1. Event generator** — `scripts/data_generator.py`, `src/_02_ingestion/generator.py`
+**1. Event generator** — `scripts/data_generator.py`
+
+This first assignment task is implemented in one discoverable file. The old
+`src/_02_ingestion/generator.py` path remains only as a compatibility import
+for existing tests and pipeline code.
 
 Stands in for a real website's clickstream. It runs as a completely separate
 process from Spark, which mirrors reality: the thing producing data and the
@@ -21,11 +25,9 @@ thing consuming it never talk to each other, they only agree on a folder.
 
 Two design details carry real weight:
 
-- **Atomic writes.** Each CSV is written under a temporary name (`.tmp_...`)
-  and then renamed. Spark's file source picks up a file the instant it appears;
-  writing directly would let Spark read a half-finished file and process a
-  truncated last row. A rename is atomic on the filesystem, so the file is
-  either not there or complete.
+- **Staging folder.** Each CSV is written fully in `staging_dir`, then moved
+  into `output_dir` -- the folder Spark actually watches -- once done. Spark
+  never sees a file mid-write, because it never looks in staging_dir at all.
 - **Deliberate corruption.** Five percent of rows are broken on purpose — a
   price of `"not_a_number"`, a missing id, a date of `31/02/2026`. Clean test
   data proves nothing. If the quarantine path is never exercised, you do not
@@ -54,9 +56,12 @@ a rule. Each row gets a `reject_reason` column: null means good.
 
 **5. The fork**
 
-Good rows go to PostgreSQL. Bad rows go to a quarantine folder with the reason
-attached. Bad rows are **routed, not deleted and not fatal** — deleting loses
-the evidence, and crashing loses the 199 good rows that shared the file.
+Good rows go to PostgreSQL. Bad rows go to a quarantine **Iceberg table**
+(`iceberg.quarantine.events`, rooted at `data/raw/quarantine`), partitioned
+by `reject_reason`. Bad rows are **routed, not deleted and not fatal** —
+deleting loses the evidence, and crashing loses the 199 good rows that shared
+the file. See `docs/architecture.md` for why Iceberg, and
+`scripts/verify_quarantine.py` to see it working.
 
 **6. PostgreSQL sink** — `src/_04_storage/postgres.py`
 
@@ -114,13 +119,13 @@ hypothetical.
 
 ```
 scripts/data_generator.py
-  -> data/raw/incoming/*.csv          (atomic writes)
+  -> data/raw/staging/*.csv -> move -> data/raw/incoming/*.csv
     -> readStream (explicit schema, max 5 files/trigger)
       -> cast -> validate -> enrich
         -> split
            |-- valid ----> foreachBatch -> INSERT ... ON CONFLICT -> ecommerce.user_events
            |-- valid ----> 1-min windows -> UPSERT ---------------> ecommerce.event_counts_by_minute
-           |-- invalid --> data/raw/quarantine/batch_id=N/*.csv
+           |-- invalid --> iceberg.quarantine.events (partitioned by reject_reason)
         -> checkpoint records progress after every batch
 ```
 

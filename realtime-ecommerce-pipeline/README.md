@@ -49,9 +49,10 @@ python scripts/spark_streaming_to_postgres.py --console --duration 30
 | `performance_metrics.md` | `docs/performance_metrics.md` |
 | `system_architecture.png` | `docs/system_architecture.png` |
 
-The two graded Python files are thin CLI wrappers, filenames unchanged from
-the assignment. The logic lives in `src/` so it can be imported and unit
-tested — a script you can only run is a script you cannot test.
+The first graded Python file is intentionally self-contained so the event
+generation task is easy to read from start to finish. The old import path in
+`src/_02_ingestion/generator.py` remains as a compatibility shim for tests and
+the rest of the pipeline.
 
 ## Layout
 
@@ -65,10 +66,11 @@ realtime-ecommerce-pipeline/
 │   ├── spark_streaming_to_postgres.py  # 2. deliverable: stream to Postgres
 │   ├── run_pipeline.py                 # both, one process -- what Docker runs
 │   ├── verify_postgres.py              # 3. health checks against the table
-│   └── measure_performance.py          # 4. throughput/latency, sampled live
+│   ├── verify_quarantine.py            # 4. quarantine Iceberg table: counts, history, time travel
+│   └── measure_performance.py          # 5. throughput/latency, sampled live
 ├── src/                                # numbered in data-flow order
 │   ├── _01_utils/                      # config, schemas, constants
-│   ├── _02_ingestion/                  # fake event producer, atomic writes
+│   ├── _02_ingestion/                  # compatibility import for generator
 │   ├── _03_transformations/            # cleaning, business rules
 │   ├── _04_storage/                    # idempotent upserts, retry logic
 │   ├── _05_pipelines/                  # the orchestrator
@@ -80,7 +82,7 @@ realtime-ecommerce-pipeline/
 ├── notebooks/                          # exploration only
 ├── data/
 │   ├── raw/incoming/                   # landing zone Spark watches
-│   ├── raw/quarantine/                 # rejected rows, with reasons
+│   ├── raw/quarantine/                 # rejected rows, Iceberg table (transaction log)
 │   ├── raw/archive/                    # reserved, not yet used
 │   ├── checkpoints/                    # Spark streaming state
 │   └── samples/                        # fixture data for tests
@@ -119,5 +121,5 @@ processing time and why watermarks exist.
 
 - Consumed files are never archived, so the folder Spark lists each trigger
   grows without bound.
-- Single-node Spark only; nothing here has been run on a cluster.
+- Single-node Spark (`local[*]`); nothing here runs on a real cluster.
 - A new column in the incoming CSV is silently ignored (explicit schema).

@@ -12,9 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import psycopg2  # noqa: E402
 
-from src._06_monitoring.logging import setup_logging  # noqa: E402
-from src._04_storage.postgres import connection_kwargs  # noqa: E402
-from src._01_utils.config import load_config  # noqa: E402
+from scripts.spark_streaming_to_postgres import (  # noqa: E402
+    connection_kwargs, load_config, setup_logging,
+)
 
 CHECKS = [
     ("Total events stored",

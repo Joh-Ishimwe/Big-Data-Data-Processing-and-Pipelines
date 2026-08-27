@@ -16,9 +16,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import psycopg2  # noqa: E402
 
-from src._06_monitoring.logging import setup_logging  # noqa: E402
-from src._04_storage.postgres import connection_kwargs  # noqa: E402
-from src._01_utils.config import load_config  # noqa: E402
+from scripts.spark_streaming_to_postgres import (  # noqa: E402
+    connection_kwargs, load_config, setup_logging,
+)
 
 
 def sample(cfg, seconds: int = 60) -> dict:
@@ -36,18 +36,11 @@ def sample(cfg, seconds: int = 60) -> dict:
             end_count = cur.fetchone()[0]
             elapsed = time.time() - start_time
 
-            # event_timestamp is not a fair yardstick for pipeline speed: the
-            # generator deliberately backdates roughly half of all events by
-            # 5-90s to simulate late mobile data (see project_overview.md).
-            # A plain AVG/MAX over (ingested_at - event_timestamp) blends that
-            # intentional skew in with real processing time, so it answers
-            # "how late is this data" rather than "is the pipeline fast" --
-            # both real questions, but not the same one. The median (p50) is
-            # the fair number for pipeline speed: more than half of all events
-            # have zero backdating, so it lands on real processing time
-            # regardless of how extreme the backdated tail gets. Mean and p95
-            # are still reported for context, not compared against the
-            # processing-latency target.
+            # p50 is the fair "is the pipeline fast" number: the generator
+            # backdates ~half of events on purpose (late mobile data), which
+            # skews mean/p95 toward "how late is this data", not speed --
+            # more than half of events have zero backdating, so the median
+            # still lands on real processing time.
             cur.execute("""
                 SELECT ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (
                            ORDER BY EXTRACT(EPOCH FROM (ingested_at - event_timestamp)))::numeric, 3),
@@ -76,11 +69,8 @@ def sample(cfg, seconds: int = 60) -> dict:
         "rows_at_end": end_count,
         "rows_added": rows_added,
         "throughput_rows_per_second": round(rows_added / elapsed, 2) if elapsed else 0,
-        # The fair number for "is the pipeline fast" -- see comment above.
-        "p50_latency_seconds": float(p50_latency or 0),
-        # Context only, not compared against the processing-latency target:
-        # both are inflated by the generator's intentional backdating.
-        "mean_latency_seconds": float(avg_latency or 0),
+        "p50_latency_seconds": float(p50_latency or 0),   # fair speed number, see above
+        "mean_latency_seconds": float(avg_latency or 0),  # context only, inflated by backdating
         "p95_latency_seconds": float(p95_latency or 0),
         "latency_sample_rows": sample_rows,
         "avg_batch_duration_ms": float(avg_batch_ms or 0),

@@ -45,6 +45,24 @@ the medallion pattern from batch work, applied to streams.
 | `update` | Rows that changed since last trigger | Aggregates you are UPSERTing — what this project uses |
 | `complete` | The entire result table, every trigger | Small aggregates only; the output grows forever otherwise |
 
+## Why quarantine is an Iceberg table, not plain CSVs
+
+Postgres already has a metadata layer -- it's an ACID database. Quarantine
+didn't: plain CSVs have no transaction log, which causes five problems:
+
+| Problem | Plain files | Iceberg |
+|---|---|---|
+| Counting rows | Open every file | Read from manifest stats |
+| Crash mid-write | Readers see a half-written table | Commit is atomic |
+| Two writers at once | Corrupt each other | One commits, the other retries |
+| Adding a column | Rewrite everything | Schema evolution, no rewrite |
+| "What did this look like last Tuesday?" | Impossible | `VERSION AS OF` |
+
+Table: `iceberg.quarantine.events`, a Hadoop catalog (no metastore) rooted at
+`quarantine_dir`. Partitioned by `reject_reason`, not `batch_id` (unbounded,
+would recreate the small-files problem). `scripts/verify_quarantine.py`
+exercises counting, history, and time travel against it.
+
 ## What is deliberately not built
 
 - **No Kafka.** The brief specifies files. Files are also the right teaching
