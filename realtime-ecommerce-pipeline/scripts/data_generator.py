@@ -12,11 +12,12 @@ import os
 import random
 import shutil
 import sys
+import threading
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import yaml
 from dotenv import load_dotenv
@@ -229,11 +230,17 @@ class EventGenerator:
                  extra={"context": {"path": str(final_path), "rows": len(events)}})
         return final_path
 
-    def run(self, num_files: int | None = None) -> int:
-        """Write a fixed number of files, or continue until interrupted."""
+    def run(self, num_files: int | None = None,
+            stop_event: Optional[threading.Event] = None) -> int:
+        """Write files until num_files is reached, stop_event is set, or
+        Ctrl+C. Ctrl+C only applies when this runs on the main thread --
+        run_pipeline.py runs it on a background thread instead and stops it
+        via stop_event, since a background thread never sees SIGINT."""
         written = 0
         try:
             while num_files is None or written < num_files:
+                if stop_event is not None and stop_event.is_set():
+                    break
                 try:
                     self.write_batch(self.make_batch())
                     written += 1
@@ -241,7 +248,11 @@ class EventGenerator:
                     log.error("Failed to write event file", exc_info=True,
                               extra={"context": {"error": str(exc)}})
                 if num_files is None or written < num_files:
-                    time.sleep(self.interval_seconds)
+                    if stop_event is not None:
+                        if stop_event.wait(self.interval_seconds):
+                            break
+                    else:
+                        time.sleep(self.interval_seconds)
         except KeyboardInterrupt:
             log.info("Generator stopped by user",
                      extra={"context": {"files_written": written}})

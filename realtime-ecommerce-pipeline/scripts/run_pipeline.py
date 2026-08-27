@@ -13,9 +13,9 @@ Usage:
     python scripts/run_pipeline.py --files 10 --rows 500 --dirty-rate 0.2
     python scripts/run_pipeline.py --reset-checkpoints
 
-Ctrl+C stops the Spark queries gracefully. The generator is a daemon thread
-and dies with the process; its writes go to staging_dir first, so the worst
-case is one orphaned file there, never a partial file in the watched folder.
+Ctrl+C stops the generator first (no new files after that), then Spark
+drains whatever's already on disk and stops itself once it has caught up --
+see on_interrupt in spark_streaming_to_postgres.run().
 """
 from __future__ import annotations
 
@@ -64,9 +64,10 @@ def main() -> int:
         streaming.reset_checkpoints(cfg)
 
     generator = EventGenerator(cfg, seed=args.seed)
+    stop_generator_event = threading.Event()
     gen_thread = threading.Thread(
         target=generator.run,
-        kwargs={"num_files": args.files},
+        kwargs={"num_files": args.files, "stop_event": stop_generator_event},
         name="event-generator",
         daemon=True,
     )
@@ -78,12 +79,20 @@ def main() -> int:
                                  "dirty_rate": generator.dirty_rate,
                                  "files": "unlimited" if args.files is None else args.files}})
 
+    def stop_generator() -> None:
+        """Ctrl+C hook: stop new files first, so Spark's drain-then-stop
+        below sees a folder that has genuinely stopped growing."""
+        log.info("Stopping generator; Spark will drain remaining files then stop")
+        stop_generator_event.set()
+        gen_thread.join(timeout=30)
+
     try:
         result = streaming.run(
             cfg,
             duration_seconds=args.duration,
             with_aggregates=not args.no_aggregates,
             console_only=args.console,
+            on_interrupt=stop_generator,
         )
         log.info("Run summary", extra={"context": result})
         return 0

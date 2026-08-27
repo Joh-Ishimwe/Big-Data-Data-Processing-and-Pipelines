@@ -55,7 +55,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 import psycopg2
 import yaml
@@ -748,9 +748,12 @@ def make_aggregate_batch_writer(cfg: Dict[str, Any]):
 
 
 def run(cfg: Dict[str, Any], duration_seconds: Optional[int] = None,
-        with_aggregates: bool = True, console_only: bool = False) -> Dict[str, Any]:
+        with_aggregates: bool = True, console_only: bool = False,
+        on_interrupt: Optional[Callable[[], None]] = None) -> Dict[str, Any]:
     """Start the stream and block until stopped. duration_seconds=None runs
-    forever (production); a number stops automatically (tests, demos)."""
+    forever (production); a number stops automatically (tests, demos).
+    on_interrupt runs once, on Ctrl+C, before draining -- run_pipeline.py
+    uses it to stop the generator so no new files show up mid-drain."""
     metrics = RunMetrics(run_id=new_run_id())
     spark = build_spark(cfg, with_jdbc=not console_only)
     spark.streams.addListener(make_listener(metrics))
@@ -820,24 +823,35 @@ def run(cfg: Dict[str, Any], duration_seconds: Optional[int] = None,
                                     "queries": [q.name for q in queries],
                                     "duration_seconds": duration_seconds}})
 
-        if duration_seconds:
-            deadline = time.time() + duration_seconds
-            while time.time() < deadline and all(q.isActive for q in queries):
-                time.sleep(1)
-            for query in queries:
+        # Polling with time.sleep(), not query.awaitTermination(): PySpark
+        # installs its own SIGINT handler that cancels jobs over the same
+        # Py4J connection awaitTermination() blocks on, which is not
+        # reentrant -- Ctrl+C during awaitTermination() crashes with a
+        # Py4JError instead of raising a clean KeyboardInterrupt. A plain
+        # time.sleep() has no such conflict.
+        deadline = time.time() + duration_seconds if duration_seconds else None
+        while all(q.isActive for q in queries) and (deadline is None or time.time() < deadline):
+            time.sleep(1)
+        for query in queries:
+            if query.isActive:
                 query.stop()
-        else:
-            for query in queries:
-                query.awaitTermination()
 
         metrics.set("status", "stopped")
         return metrics.as_dict()
 
     except KeyboardInterrupt:
-        log.info("Shutdown requested; stopping queries gracefully")
+        log.info("Shutdown requested")
+        if on_interrupt is not None:
+            on_interrupt()  # e.g. stop the generator so no new files appear
+        log.info("Draining files already on disk, then stopping")
         metrics.set("status", "interrupted")
         for query in queries:
-            query.stop()
+            if query.isActive:
+                # processAllAvailable() only means "everything on disk right
+                # now" if nothing new is being written -- true here because
+                # on_interrupt already stopped the generator above.
+                query.processAllAvailable()
+                query.stop()
         return metrics.as_dict()
     except Exception as exc:  # noqa: BLE001
         metrics.set("status", "failed")
