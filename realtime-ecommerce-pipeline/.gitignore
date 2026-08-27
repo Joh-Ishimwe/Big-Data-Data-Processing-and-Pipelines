@@ -3,6 +3,7 @@
 
 # Generated data and streaming state
 data/raw/incoming/*
+data/raw/staging/*
 data/raw/archive/*
 data/raw/quarantine/*
 data/checkpoints/*

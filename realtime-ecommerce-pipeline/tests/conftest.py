@@ -34,12 +34,13 @@ def cfg(tmp_path) -> dict:
     """A complete config that writes everything into a temp directory."""
     return {
         "project_root": str(tmp_path),
-        "generator": {"output_dir": "incoming", "events_per_file": 50,
-                      "interval_seconds": 0, "num_users": 100,
-                      "num_products": 20, "dirty_rate": 0.0},
+        "generator": {"output_dir": "incoming", "staging_dir": "staging",
+                      "events_per_file": 50, "interval_seconds": 0,
+                      "num_users": 100, "num_products": 20, "dirty_rate": 0.0},
         "spark": {"app_name": "test", "master": "local[2]",
                   "shuffle_partitions": 2, "log_level": "ERROR",
-                  "jdbc_package": "org.postgresql:postgresql:42.7.3"},
+                  "jdbc_package": "org.postgresql:postgresql:42.7.3",
+                  "iceberg_package": "org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:1.6.1"},
         "stream": {"input_dir": "incoming", "archive_dir": "archive",
                    "quarantine_dir": "quarantine", "checkpoint_dir": "checkpoints",
                    "max_files_per_trigger": 2, "trigger_interval": "1 second",

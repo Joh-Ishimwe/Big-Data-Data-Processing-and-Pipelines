@@ -1,12 +1,10 @@
 #!/usr/bin/env python
-"""run_pipeline.py -- the single entry point: one process, one main().
+"""run_pipeline.py -- the single entry point, what Docker actually runs.
 
-Not one of the graded deliverables (those are data_generator.py and
-spark_streaming_to_postgres.py, which stay standalone and untouched for
-manual/local use). This script is what actually runs in the Docker
-container: it starts the event generator on a background thread and the
-Spark streaming job on the main thread, so the whole pipeline is one
-process, one container, one command.
+Not a graded deliverable (those are data_generator.py and
+spark_streaming_to_postgres.py, kept standalone for manual use). Runs the
+generator on a background thread and the Spark job on the main thread --
+one process, one container, one command.
 
 Usage:
     python scripts/run_pipeline.py                     # generator + streaming, forever
@@ -15,11 +13,9 @@ Usage:
     python scripts/run_pipeline.py --files 10 --rows 500 --dirty-rate 0.2
     python scripts/run_pipeline.py --reset-checkpoints
 
-Stopping: Ctrl+C (SIGINT) is caught by the main thread, which stops the Spark
-queries gracefully (see src/_05_pipelines/streaming_pipeline.py). The generator
-runs as a daemon thread and dies with the process -- its writes are atomic
-(temp name, then rename), so the worst case is one orphaned .tmp_ file, which
-Spark's file source already ignores.
+Ctrl+C stops the Spark queries gracefully. The generator is a daemon thread
+and dies with the process; its writes go to staging_dir first, so the worst
+case is one orphaned file there, never a partial file in the watched folder.
 """
 from __future__ import annotations
 
@@ -30,10 +26,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src._02_ingestion.generator import EventGenerator  # noqa: E402
-from src._06_monitoring.logging import get_logger, setup_logging  # noqa: E402
-from src._05_pipelines import streaming_pipeline  # noqa: E402
-from src._01_utils.config import load_config  # noqa: E402
+from scripts.data_generator import EventGenerator  # noqa: E402
+from scripts import spark_streaming_to_postgres as streaming  # noqa: E402
+from scripts.spark_streaming_to_postgres import get_logger, load_config, setup_logging  # noqa: E402
 
 
 def main() -> int:
@@ -66,7 +61,7 @@ def main() -> int:
         cfg["generator"]["dirty_rate"] = args.dirty_rate
 
     if args.reset_checkpoints:
-        streaming_pipeline.reset_checkpoints(cfg)
+        streaming.reset_checkpoints(cfg)
 
     generator = EventGenerator(cfg, seed=args.seed)
     gen_thread = threading.Thread(
@@ -84,7 +79,7 @@ def main() -> int:
                                  "files": "unlimited" if args.files is None else args.files}})
 
     try:
-        result = streaming_pipeline.run(
+        result = streaming.run(
             cfg,
             duration_seconds=args.duration,
             with_aggregates=not args.no_aggregates,

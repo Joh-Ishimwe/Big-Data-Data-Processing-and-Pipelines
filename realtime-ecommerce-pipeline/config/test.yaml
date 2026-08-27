@@ -2,13 +2,12 @@ env: test
 
 generator:
   output_dir: "data/raw/incoming"
+  staging_dir: "data/raw/staging"  # written here first, moved to output_dir when done
   events_per_file: 200        # rows written per CSV
   interval_seconds: 5         # how often a new CSV appears
   num_users: 500
   num_products: 120
-  # Fraction of rows deliberately corrupted, so the pipeline's quarantine path
-  # is exercised instead of being theoretical. Set to 0 for clean data.
-  dirty_rate: 0.05
+  dirty_rate: 0.05  # fraction of rows corrupted, exercises the quarantine path
 
 spark:
   app_name: "ecommerce-streaming-test"
@@ -17,15 +16,14 @@ spark:
   log_level: "WARN"
   # Downloaded automatically on first run; needs internet once.
   jdbc_package: "org.postgresql:postgresql:42.7.3"
+  iceberg_package: "org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:1.6.1"
 
 stream:
   input_dir: "data/raw/incoming"
   archive_dir: "data/raw/archive"
   quarantine_dir: "data/raw/quarantine"
   checkpoint_dir: "data/checkpoints"
-  # Cap files per micro-batch: stops a 10,000-file backlog becoming one
-  # enormous batch that runs out of memory.
-  max_files_per_trigger: 5
+  max_files_per_trigger: 5  # caps micro-batch size so a backlog doesn't OOM
   trigger_interval: "10 seconds"
   # How late an event may arrive and still be counted in its window.
   watermark_delay: "2 minutes"

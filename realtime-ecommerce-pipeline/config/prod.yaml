@@ -2,6 +2,7 @@ env: prod
 
 generator:
   output_dir: "data/raw/incoming"
+  staging_dir: "data/raw/staging"  # written here first, moved to output_dir when done
   events_per_file: 5000
   interval_seconds: 1
   num_users: 100000
@@ -14,6 +15,7 @@ spark:
   shuffle_partitions: 200
   log_level: "ERROR"
   jdbc_package: "org.postgresql:postgresql:42.7.3"
+  iceberg_package: "org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:1.6.1"
 
 stream:
   input_dir: "s3a://my-bucket/events/incoming"
